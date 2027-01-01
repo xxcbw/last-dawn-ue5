@@ -1,0 +1,410 @@
+# 《最后曙光 LAST DAWN》UE5 安卓 Development APK —— GitHub Actions 免费构建（实验性）
+#
+# 前提（详见 Docs/GitHubActionsBuild.md）：
+#   - 本仓库为公开仓库（公开仓库 ubuntu runner 约 4 核 / 90GB 空闲磁盘；
+#     私有仓库只有约 14GB 空闲，塞不下约 35-40GB 的 UE 镜像，不要用私有仓库跑）。
+#   - 仓库 Secrets 已配置 GHCR_USERNAME / GHCR_TOKEN：
+#     Epic 账号绑定过的 GitHub 账号 + classic PAT（只需 read:packages），
+#     用于拉取 Epic 官方镜像 ghcr.io/epicgames/unreal-engine:dev-slim-5.5.4。
+#   - Linux 容器里打安卓包未经本工程验证，首次大概率要看日志修错，属预期内。
+#
+# 流程：建日志目录 -> 还原二进制素材分片 -> 清磁盘 -> 拉镜像 ->
+# 容器内装安卓工具链（JDK17/SDK 平台 android-34+android-35/
+# build-tools 34.0.0/NDK r25b，与 Docs/Packaging.md 口径一致；
+# android-35 平台与 Config/DefaultEngine.ini 的
+# TargetSDKVersion=35 对齐，android-34 保留作编译 SDK 口径）->
+# 编译 Editor 目标（装配脚本前置）->
+# UnrealEditor-Cmd 跑 Tools/EditorScripts/run_all_setup.py 17 步装配 ->
+# 装安卓图标/启动图（Install-AndroidBranding.py，失败不挡构建，
+# 只警告标注、首包可能仍是引擎默认图标）->
+# RunUAT BuildCookRun 出 Development APK -> 先传日志 artifact、再传 APK
+# artifact（失败也传日志；分开传是为了 APK 上传失败/超时时日志不陪葬）。
+
+name: Build Android Dev APK (UE5.5)
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_setup:
+        # 装配产物（蓝图/关卡资产）只存在于当次 runner、不回写仓库，
+        # 所以不是只有首次要开：每次构建都要开，除非以后把装配产物提交回仓库。
+        description: "跑 17 步装配脚本 run_all_setup.py（每次构建都要开，装配产物不回写仓库）"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# 同一时间只跑一个构建，避免两个 run 互相抢免费 runner 排队/重复拉 40GB 镜像。
+concurrency:
+  group: build-android-dev-apk
+  cancel-in-progress: false
+
+env:
+  UE_IMAGE: ghcr.io/epicgames/unreal-engine:dev-slim-5.5.4
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    # GitHub 免费 job 硬上限 6 小时（360 分钟）。job 上限设 358，
+    # 各步另设 step 超时（拉镜像 60 / 容器构建 300 分钟），目的是让
+    # 构建步先被 step 超时掐掉、给后面的日志/APK 上传留出窗口，
+    # 而不是 job 被硬杀时连日志 artifact 都来不及传。
+    # 注意各 step 上限之和大于 job 上限：若拉镜像真耗满 60 分钟，
+    # 容器步会被 job 的 358 分钟先掐，上传仍不保证完成（见文档风险节）。
+    timeout-minutes: 358
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # 工程目录稍后会整目录挂进容器并 chmod a+rwX，
+          # 不把 git 凭据留在 .git/config 里带进容器。
+          persist-credentials: false
+
+      # 日志目录必须在最前面建好：后面任何一步失败（含还原素材/清磁盘/
+      # 拉镜像），always() 的上传步才有 ci-logs/ 可传，不会只剩网页 UI 日志。
+      - name: 初始化日志目录并校验 RUN_SETUP 传递
+        timeout-minutes: 5
+        env:
+          RUN_SETUP: ${{ inputs.run_setup }}
+        run: |
+          mkdir -p ci-logs artifacts
+          case "$RUN_SETUP" in
+            true|false) ;;
+            *) echo "::error::run_setup 输入异常，期望 true/false，实际 '$RUN_SETUP'"; exit 1 ;;
+          esac
+          {
+            echo "run_id=${{ github.run_id }} run_attempt=${{ github.run_attempt }} sha=${{ github.sha }}"
+            echo "RUN_SETUP=$RUN_SETUP"
+            echo "UE_IMAGE=$UE_IMAGE"
+            date -u +"start_utc=%Y-%m-%dT%H:%M:%SZ"
+            df -h /
+          } | tee ci-logs/host-info.txt
+
+      # 二进制素材（Content/ 下 FBX/GLB/PNG/OGG 等约 130MiB）无法经连接器
+      # 快照直接推送，仓库里以 ci-assets/assets.tar.xz.b64.partNN 分片存放
+      # （生成脚本 Tools/Packaging/make_github_shards.py，方案见
+      # Docs/GitHubActionsBuild.md「推送方案」一节）。这里解码还原并校验。
+      - name: 还原二进制素材（base64 分片解码 + sha256 校验 + 解包）
+        timeout-minutes: 15
+        run: |
+          if ! ls ci-assets/assets.tar.xz.b64.part* > /dev/null 2>&1; then
+            echo "::error::仓库里没有 ci-assets/ 分片，二进制素材未推送，见 Docs/GitHubActionsBuild.md 推送方案"
+            exit 1
+          fi
+          cat ci-assets/assets.tar.xz.b64.part* | base64 -d > /tmp/assets.tar.xz
+          cp ci-assets/assets.tar.xz.sha256 /tmp/
+          (cd /tmp && sha256sum -c assets.tar.xz.sha256)
+          tar -xJf /tmp/assets.tar.xz -C .
+          rm -rf ci-assets /tmp/assets.tar.xz /tmp/assets.tar.xz.sha256
+          echo "二进制素材还原完成：Content/ 文件数 $(find Content -type f | wc -l)"
+          du -sh Content
+          df -h / | tee -a ci-logs/host-info.txt
+
+      - name: 清磁盘腾空间（删 runner 预装的大件，安卓工具链稍后在容器内重装）
+        timeout-minutes: 15
+        run: |
+          df -h /
+          # 只删本 workflow 后面用不到的预装大件；actions 本体与 node 运行时
+          # 在 runner 目录下、不在 hostedtoolcache 里，删它不影响上传步。
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc \
+            /opt/hostedtoolcache /usr/local/.ghcup /usr/share/swift \
+            /usr/local/share/powershell /opt/microsoft /usr/share/miniconda \
+            /opt/az /usr/local/share/chromium /opt/google/chrome \
+            /usr/lib/firefox /usr/local/julia* 2>/dev/null || true
+          sudo apt-get clean || true
+          sudo docker system prune -af --volumes || true
+          df -h / | tee -a ci-logs/host-info.txt
+
+      - name: 登录 GHCR 并拉取 Epic 官方 UE5.5 镜像（约 35-40GB，耗时较长）
+        timeout-minutes: 60
+        env:
+          GHCR_USERNAME: ${{ secrets.GHCR_USERNAME }}
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+        run: |
+          if [ -z "$GHCR_USERNAME" ] || [ -z "$GHCR_TOKEN" ]; then
+            echo "::error::缺少 Secrets GHCR_USERNAME / GHCR_TOKEN，见 Docs/GitHubActionsBuild.md"
+            exit 1
+          fi
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USERNAME" --password-stdin
+          # 拉取失败重试一次：docker pull 会复用已下载的层，网络抖动不用从零来。
+          docker pull "$UE_IMAGE" || docker pull "$UE_IMAGE"
+          docker image inspect "$UE_IMAGE" --format 'image_id={{.Id}} size_bytes={{.Size}}' \
+            | tee -a ci-logs/host-info.txt || true
+          df -h / | tee -a ci-logs/host-info.txt
+
+      - name: 生成容器内构建脚本
+        timeout-minutes: 5
+        run: |
+          cat > ci-build.sh <<'EOS'
+          #!/usr/bin/env bash
+          # set -e：工具链下载/解压/sdkmanager 任一失败立刻停并报错，
+          # 不要带着半成品工具链一路跑到 Gradle 才以看不懂的错误失败。
+          # 三条长命令（编译/装配/打包）用 `| tee ... || EXIT=${PIPESTATUS[0]}`
+          # 在同一语句里捕获退出码单独判：不能写 `| tee ... || true` 再读
+          # PIPESTATUS——pipefail 下管道失败会触发 `true`，PIPESTATUS 随即
+          # 被覆盖成 (0)，失败会被误判成成功（本机 bash 实测）。
+          set -euo pipefail
+          umask 000
+          mkdir -p /project/ci-logs /project/artifacts
+
+          # 无论哪一步退出，都把 UE 自己写的 Saved/Logs 抄进 ci-logs/
+          # （宿主机只上传 ci-logs/ 与 Saved/Logs/，容器内其它位置的日志
+          # 随容器删除就没了）。trap 里全程 || true，不改原退出码。
+          copy_ue_logs() {
+            mkdir -p /project/ci-logs/ue-saved-logs 2>/dev/null || true
+            cp -a /project/Saved/Logs/. /project/ci-logs/ue-saved-logs/ 2>/dev/null || true
+            echo "--- 退出时磁盘 ---"
+            df -h / /project /tmp 2>/dev/null || df -h || true
+          }
+          trap copy_ue_logs EXIT
+
+          echo "容器用户：$(id)"
+          echo "RUN_SETUP=${RUN_SETUP:-<未设置>}"
+          case "${RUN_SETUP:-}" in
+            true|false) ;;
+            *) echo "ERROR: RUN_SETUP 未正确传入容器（期望 true/false），停。"; exit 1 ;;
+          esac
+          df -h / /project /tmp 2>/dev/null || df -h
+          set -x
+
+          ENGINE=/home/ue4/UnrealEngine
+          if [ ! -x "$ENGINE/Engine/Binaries/Linux/UnrealEditor-Cmd" ]; then
+            echo "ERROR: 镜像内找不到 $ENGINE/Engine/Binaries/Linux/UnrealEditor-Cmd"
+            ls /home/ue4/ || true
+            exit 1
+          fi
+          export HOME=/tmp/uehome
+          mkdir -p "$HOME"
+          # 工程目录在宿主机上属 runner 用户，容器用户不同，git 会报
+          # dubious ownership；UBT/UAT 可能调 git，先放行本工程目录。
+          if command -v git > /dev/null 2>&1; then
+            git config --global --add safe.directory /project || true
+          fi
+          command -v curl > /dev/null 2>&1 || { echo "ERROR: 镜像内没有 curl，工具链下载走不通"; exit 1; }
+
+          # ---- 安卓工具链：JDK 17 / SDK 平台 34+35 / build-tools 34.0.0 / NDK r25b ----
+          # 口径对齐 Docs/Packaging.md 第 1 节（build-tools 别升 35.x，NDK r25b 线）。
+          # platforms;android-35 与 Config/DefaultEngine.ini 的
+          # TargetSDKVersion=35 对齐（UE/Gradle 按 TargetSDK 找平台，
+          # 只装 android-34 可能在 Gradle 阶段报平台缺失）；
+          # platforms;android-34 保留（编译 SDK 口径/UE 5.5 默认线）。
+          TOOLCHAIN=/tmp/android-toolchain
+          mkdir -p "$TOOLCHAIN"
+
+          if java -version 2>&1 | grep -q 'version "17'; then
+            export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(which java)")")")"
+          else
+            echo "镜像内无 JDK 17，下载 Temurin 17..."
+            curl -fsSL --retry 3 --retry-delay 5 -o /tmp/jdk17.tar.gz \
+              "https://api.adoptium.net/v3/binary/latest/17/ga/linux/x64/jdk/hotspot/normal/eclipse"
+            mkdir -p "$TOOLCHAIN/jdk17"
+            tar -xzf /tmp/jdk17.tar.gz -C "$TOOLCHAIN/jdk17" --strip-components=1
+            rm -f /tmp/jdk17.tar.gz
+            export JAVA_HOME="$TOOLCHAIN/jdk17"
+          fi
+          export PATH="$JAVA_HOME/bin:$PATH"
+          java -version
+
+          export ANDROID_HOME="$TOOLCHAIN/sdk"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          if [ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            echo "下载 Android command-line tools..."
+            curl -fsSL --retry 3 --retry-delay 5 -o /tmp/cmdtools.zip \
+              "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
+            mkdir -p "$ANDROID_HOME/cmdline-tools"
+            if command -v unzip > /dev/null 2>&1; then
+              (cd "$ANDROID_HOME/cmdline-tools" && unzip -q /tmp/cmdtools.zip && mv cmdline-tools latest)
+            elif command -v python3 > /dev/null 2>&1; then
+              echo "镜像内无 unzip，用 python3 解压 cmdline-tools"
+              python3 -m zipfile -e /tmp/cmdtools.zip "$ANDROID_HOME/cmdline-tools"
+              mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+            else
+              echo "ERROR: 镜像内既无 unzip 也无 python3，解不了 cmdline-tools.zip"
+              exit 1
+            fi
+            rm -f /tmp/cmdtools.zip
+          fi
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          # yes 在 sdkmanager 退出后吃 SIGPIPE，pipefail 下整条管道非零，属预期。
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses > /dev/null || true
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" \
+            "platform-tools" "platforms;android-34" "platforms;android-35" \
+            "build-tools;34.0.0" "ndk;25.1.8937393"
+          export ANDROID_NDK_ROOT="$ANDROID_HOME/ndk/25.1.8937393"
+          export NDKROOT="$ANDROID_NDK_ROOT"
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          df -h / /tmp 2>/dev/null || df -h
+
+          # ---- 1) 编译 C++ Editor 目标（17 步装配的前置，见 Docs/BuildHandoff.md 第 2/3 节）----
+          BUILD_EXIT=0
+          "$ENGINE/Engine/Build/BatchFiles/Linux/Build.sh" LastDawnEditor Linux Development \
+            -Project=/project/LastDawn.uproject -WaitMutex -NoHotReload \
+            2>&1 | tee /project/ci-logs/build-editor.log || BUILD_EXIT=${PIPESTATUS[0]}
+          if [ "$BUILD_EXIT" -ne 0 ]; then
+            echo "ERROR: Editor 目标编译失败，看 ci-logs/build-editor.log 第一个 error:"
+            exit 1
+          fi
+          df -h / /project 2>/dev/null || df -h
+
+          # ---- 2) 17 步装配（run_all_setup.py，顺序与后置条件见脚本头注释）----
+          if [ "$RUN_SETUP" = "true" ]; then
+            SETUP_EXIT=0
+            "$ENGINE/Engine/Binaries/Linux/UnrealEditor-Cmd" /project/LastDawn.uproject \
+              -run=pythonscript -script="/project/Tools/EditorScripts/run_all_setup.py" \
+              -unattended -nopause -nosplash -nullrhi \
+              2>&1 | tee /project/ci-logs/run-all-setup.log || SETUP_EXIT=${PIPESTATUS[0]}
+            echo "UnrealEditor-Cmd 退出码：$SETUP_EXIT"
+            if ! grep -q "失败 0 步" /project/ci-logs/run-all-setup.log; then
+              echo "ERROR: 17 步装配未全部通过（汇总行不在日志里或有失败步），"
+              echo "看 ci-logs/run-all-setup.log 的「一键装配汇总」停在哪步。"
+              exit 1
+            fi
+            if [ "$SETUP_EXIT" -ne 0 ]; then
+              echo "WARN: 装配汇总为失败 0 步，但 UnrealEditor-Cmd 退出码非零（$SETUP_EXIT），"
+              echo "可能是关机阶段崩溃；资产已落盘的假设下继续打包，真机/日志里留意。"
+            fi
+          else
+            echo "跳过装配脚本（run_setup=false）：仅适用于资产已装配并提交回仓库的情况。"
+          fi
+          df -h / /project 2>/dev/null || df -h
+
+          # ---- 2.5) 安卓图标/启动图：打包前装 Build/Android/res ----
+          # Install-AndroidBranding.py 把 Content/UI/Branding 源图缩放成
+          # 各密度图标+横屏启动图（需 Pillow）。失败不挡构建（图标不对
+          # 不影响装机测试）：任一环节失败只打 WARN 标注、继续打包，
+          # 但首包可能仍是引擎默认图标/启动图，别误以为品牌图已生效；
+          # 全程日志落 ci-logs/install-android-branding.log 随日志包回传。
+          BRANDING_LOG=/project/ci-logs/install-android-branding.log
+          : > "$BRANDING_LOG"
+          if command -v python3 > /dev/null 2>&1; then
+            if ! python3 -c "import PIL" >> "$BRANDING_LOG" 2>&1; then
+              echo "容器内无 Pillow，尝试 pip 安装（失败不挡构建）..." \
+                | tee -a "$BRANDING_LOG"
+              python3 -m pip install --user Pillow >> "$BRANDING_LOG" 2>&1 \
+                || python3 -m pip install --break-system-packages Pillow \
+                     >> "$BRANDING_LOG" 2>&1 \
+                || echo "WARN: Pillow 安装失败，图标步大概率跳过（不挡构建）" \
+                     | tee -a "$BRANDING_LOG"
+            fi
+            if python3 /project/Tools/Packaging/Install-AndroidBranding.py \
+                 --project-root /project >> "$BRANDING_LOG" 2>&1; then
+              echo "OK: 安卓图标/启动图已装入 Build/Android/res" \
+                | tee -a "$BRANDING_LOG"
+              ls /project/Build/Android/res >> "$BRANDING_LOG" 2>&1 || true
+            else
+              echo "WARN: Install-AndroidBranding.py 失败（不挡构建，继续打包）；" \
+                | tee -a "$BRANDING_LOG"
+              echo "WARN: 本包可能仍是引擎默认图标/启动图，原因看 $BRANDING_LOG" \
+                | tee -a "$BRANDING_LOG"
+            fi
+          else
+            echo "WARN: 容器内无 python3，跳过图标安装（不挡构建）；" \
+              | tee -a "$BRANDING_LOG"
+            echo "WARN: 本包可能仍是引擎默认图标/启动图" | tee -a "$BRANDING_LOG"
+          fi
+          echo "--- install-android-branding.log（尾部）---"
+          tail -n 50 "$BRANDING_LOG" || true
+          df -h / /project 2>/dev/null || df -h
+
+          # ---- 3) 打 Development APK（命令对齐 Docs/Packaging.md 第 3 节）----
+          UAT_EXIT=0
+          "$ENGINE/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun \
+            -project=/project/LastDawn.uproject -noP4 -platform=Android \
+            -cookflavor=ASTC -clientconfig=Development \
+            -build -cook -stage -pak -package -archive \
+            -archivedirectory=/project/Packaged/Android/ci \
+            -unattended -utf8output \
+            2>&1 | tee /project/ci-logs/buildcookrun.log || UAT_EXIT=${PIPESTATUS[0]}
+
+          echo "Packaged 下的 .apk / .aab 清单："
+          find /project/Packaged \( -name "*.apk" -o -name "*.aab" \) -exec ls -lh {} \; 2>/dev/null || true
+          # 复制 APK 到 artifacts/；同名文件（不同子目录）加时间戳前缀防覆盖。
+          APK_COUNT=0
+          while IFS= read -r -d '' apk; do
+            base="$(basename "$apk")"
+            dest="/project/artifacts/$base"
+            if [ -e "$dest" ]; then
+              dest="/project/artifacts/$(date +%s%N)-$base"
+            fi
+            cp -v "$apk" "$dest"
+            APK_COUNT=$((APK_COUNT + 1))
+          done < <(find /project/Packaged -name "*.apk" -print0 2>/dev/null)
+          ls -lh /project/artifacts/ || true
+          if [ "$UAT_EXIT" -ne 0 ] || [ "$APK_COUNT" -eq 0 ]; then
+            echo "ERROR: 打包失败或没找到 .apk（UAT 退出码 $UAT_EXIT，APK 数 $APK_COUNT），"
+            echo "看 ci-logs/buildcookrun.log 第一个 Error:，后面的多半是连锁反应。"
+            exit 1
+          fi
+          echo "OK: Development APK 已生成并复制到 artifacts/（共 $APK_COUNT 个）"
+          EOS
+          chmod +x ci-build.sh
+          bash -n ci-build.sh && echo "ci-build.sh 语法检查通过"
+
+      - name: 容器内编译 + 装配 + 打包
+        timeout-minutes: 300
+        env:
+          # 直接从 inputs 传，不经 $GITHUB_ENV 中转：少一环就少一处
+          # 「生成脚本步没跑到/写错了」时 RUN_SETUP 静默丢失的机会。
+          RUN_SETUP: ${{ inputs.run_setup }}
+        run: |
+          mkdir -p ci-logs artifacts
+          # 不传 --user，用镜像默认用户跑：UE 要往引擎目录写
+          # Engine/Intermediate、Engine/Saved、插件 Binaries 等，
+          # 宿主机 runner 的 uid 对镜像内引擎目录大概率无写权限，
+          # 那样会在编译一开始就以权限错误失败。工程目录则靠下面
+          # chmod a+rwX 让容器用户能写（Content 导入、Saved、Packaged）；
+          # 容器新建文件的可读性靠脚本内 umask 000 + 上传前 chmod 兜底。
+          chmod -R a+rwX . || true
+          # 容器全部输出在宿主机侧同步 tee 落盘 ci-logs/ci-build.log：
+          # 不用容器内 exec > >(tee ...) 进程替换，避免退出时 tee 未刷完丢尾部日志。
+          # GitHub 默认 bash -eo pipefail，docker 失败时本步随之失败、日志已落盘。
+          docker run --rm \
+            --shm-size=2g \
+            -e RUN_SETUP="$RUN_SETUP" \
+            -e CI=true \
+            -v "$PWD:/project" -w /project \
+            "$UE_IMAGE" bash /project/ci-build.sh \
+            2>&1 | tee ci-logs/ci-build.log
+
+      # 无论成败都先做诊断快照 + 权限兜底，再上传：
+      # 容器用户写的文件宿主机 runner 未必能读，chmod 后 upload-artifact 才不漏文件。
+      - name: 收集宿主机诊断并放宽日志/APK 读权限
+        if: always()
+        timeout-minutes: 5
+        run: |
+          sudo chmod -R a+rX ci-logs artifacts Saved/Logs 2>/dev/null || true
+          {
+            date -u +"end_utc=%Y-%m-%dT%H:%M:%SZ"
+            df -h /
+            du -sh ci-logs artifacts Saved/Logs Packaged 2>/dev/null || true
+            echo "--- ci-logs / artifacts 清单 ---"
+            ls -lhR ci-logs artifacts 2>/dev/null || true
+          } > ci-logs/host-diagnostics.txt 2>&1 || true
+          cat ci-logs/host-diagnostics.txt || true
+
+      # 日志与 APK 分两个 artifact：日志小、先传；APK 大、后传且不压缩
+      # （APK 本身已压缩，再压只耗时间）。名字带 run_id + run_attempt，
+      # 同一 run 点 Re-run 时 artifact 名不撞（v4 的 artifact 不可覆盖）。
+      - name: 上传构建日志（失败也上传）
+        if: always()
+        timeout-minutes: 10
+        uses: actions/upload-artifact@v4
+        with:
+          name: lastdawn-android-dev-logs-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ci-logs/
+            Saved/Logs/*.log
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: 上传 APK
+        if: always()
+        timeout-minutes: 30
+        uses: actions/upload-artifact@v4
+        with:
+          name: lastdawn-android-dev-apk-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/*.apk
+          if-no-files-found: warn
+          compression-level: 0
+          retention-days: 14
