@@ -1,0 +1,844 @@
+#include "World/LDPottery.h"
+#include "Components/BoxComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/Pawn.h"
+#include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Systems/LDAcidRainComponent.h"
+#include "Systems/LDSaveSubsystem.h"
+#include "TimerManager.h"
+#include "World/LDWeatherSystem.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogLDPottery, Log, All);
+
+namespace
+{
+// 占位拼装色（灰黄/锈褐低饱和末世色，绝不白膜；FColor 为
+// sRGB，构造 FLinearColor 时转线性，与土窑占位色同口径）。
+// 正式基座网格不染色，拼装件是常驻件恒染色。
+FLinearColor BasePlaceholderColor() { return FLinearColor(FColor(104, 96, 84)); }  // 石基座灰褐
+FLinearColor KilnLowerColor() { return FLinearColor(FColor(122, 96, 74)); }     // 陶窑膛下层赭石（窑火熏陶色）
+FLinearColor KilnUpperColor() { return FLinearColor(FColor(104, 82, 64)); }      // 陶窑膛上层（烟熏渐深）
+FLinearColor ChimneyColor() { return FLinearColor(FColor(82, 74, 62)); }           // 烟囱深灰褐
+FLinearColor RackColor() { return FLinearColor(FColor(102, 84, 62)); }              // 晾坯架旧木
+FLinearColor BlankPotColor() { return FLinearColor(FColor(96, 78, 60)); }          // 未烧湿坯暗褐（比成品陶罐暗）
+FLinearColor MouthColor() { return FLinearColor(FColor(24, 20, 16)); }             // 窑口黑洞面
+FLinearColor EmberGlowColor() { return FLinearColor(FColor(240, 140, 40)); }        // 窑火橙黄
+FLinearColor EmberGlowPausedColor() { return FLinearColor(FColor(128, 52, 30)); }   // 酸雨/破损暂停暗红
+FLinearColor SmokeColor() { return FLinearColor(FColor(128, 124, 116)); }          // 烟件灰
+FLinearColor PotPileColor() { return FLinearColor(FColor(140, 96, 64)); }        // 成品陶罐堆赭褐（低饱和）
+
+// 布局表件名 -> 占位色（本体染色用；ghost 统一套绿/红
+// 材质不读此表）。未知件名回退基座色不崩。
+FLinearColor ColorForPart(const FName& PartName)
+{
+	if (PartName == FName(TEXT("KilnLower")))
+	{
+		return KilnLowerColor();
+	}
+	if (PartName == FName(TEXT("KilnUpper")))
+	{
+		return KilnUpperColor();
+	}
+	if (PartName == FName(TEXT("Chimney")))
+	{
+		return ChimneyColor();
+	}
+	if (PartName == FName(TEXT("RackPostL"))
+		|| PartName == FName(TEXT("RackPostR"))
+		|| PartName == FName(TEXT("RackCrossbar")))
+	{
+		return RackColor();
+	}
+	if (PartName == FName(TEXT("BlankPotA"))
+		|| PartName == FName(TEXT("BlankPotB")))
+	{
+		return BlankPotColor();
+	}
+	return BasePlaceholderColor();
+}
+} // namespace
+
+TArray<FLDItemAmount> ALDPottery::BuildCosts()
+{
+	// 石头砌陶窑膛、木板做晾坯架/窑门。Id 实查物品表：
+	// Stone 石头、Plank 木板均存在。
+	return { FLDItemAmount(TEXT("Stone"), 8),
+		FLDItemAmount(TEXT("Plank"), 4) };
+}
+
+const TArray<FLDPreviewPartLayout>& ALDPottery::GetPlaceholderPartLayouts()
+{
+	// 静态表只建一次：本体构造与建造 ghost 共用。正面朝
+	// +X（窑口在 +X 面、晾坯架在窑前）：石基座、两层收分
+	// 陶窑膛、后置烟囱、晾坯架双立柱+架板+架上两只晾坯罐。
+	// Cube 100cm 边长缩放口径。BaseSlab 为基座，本体走继承
+	// 的 Mesh 组件（见构造），ghost 按整表拼池内件形状一致。
+	// 窑口黑洞面/窑火光/烟件/陶罐堆不在表内（空窑无火无
+	// 罐，预览与实放一致）。
+	static const TArray<FLDPreviewPartLayout> Layouts = []()
+	{
+		TArray<FLDPreviewPartLayout> Table;
+		auto Add = [&Table](const TCHAR* Name, const FVector& Location,
+			const FVector& Scale,
+			const FRotator& Rotation = FRotator::ZeroRotator)
+		{
+			FLDPreviewPartLayout Layout;
+			Layout.PartName = FName(Name);
+			Layout.Location = Location;
+			Layout.Scale = Scale;
+			Layout.Rotation = Rotation;
+			Table.Add(Layout);
+		};
+		// 石基座约 180x150x12cm，座心高 6cm
+		Add(TEXT("BaseSlab"), FVector(0.f, 0.f, 6.f),
+			FVector(1.8f, 1.5f, 0.12f));
+		// 陶窑膛下层约 100x100x55cm，层心高 40cm（座上起砌，
+		// 窑体偏后 X- 向给晾坯架留窑前空地；小陶窑比玻璃
+		// 工坊熔炉小一档）
+		Add(TEXT("KilnLower"), FVector(-20.f, 0.f, 40.f),
+			FVector(1.0f, 1.0f, 0.55f));
+		// 陶窑膛上层约 80x80x38cm，层心高 86cm（收分示意穹顶）
+		Add(TEXT("KilnUpper"), FVector(-20.f, 0.f, 86.f),
+			FVector(0.8f, 0.8f, 0.38f));
+		// 烟囱约 24x24x50cm，后置立于上层顶，囱心高 130cm
+		Add(TEXT("Chimney"), FVector(-42.f, 0.f, 130.f),
+			FVector(0.24f, 0.24f, 0.5f));
+		// 晾坯架双立柱约 8x8x90cm，窑前（X+ 向）两侧
+		Add(TEXT("RackPostL"), FVector(55.f, -45.f, 45.f),
+			FVector(0.08f, 0.08f, 0.9f));
+		Add(TEXT("RackPostR"), FVector(55.f, 45.f, 45.f),
+			FVector(0.08f, 0.08f, 0.9f));
+		// 晾坯架板约 36x100x6cm，柱间横跨承坯
+		Add(TEXT("RackCrossbar"), FVector(55.f, 0.f, 72.f),
+			FVector(0.36f, 1.0f, 0.06f));
+		// 架上晾坯罐两只约 34x34x40cm，坐在架板上晾干待烧
+		// （湿坯暗褐，与成品陶罐堆赭褐区分）
+		Add(TEXT("BlankPotA"), FVector(55.f, -22.f, 95.f),
+			FVector(0.34f, 0.34f, 0.4f));
+		Add(TEXT("BlankPotB"), FVector(55.f, 22.f, 95.f),
+			FVector(0.34f, 0.34f, 0.4f));
+		return Table;
+	}();
+	return Layouts;
+}
+
+ALDPottery::ALDPottery()
+{
+	PrimaryActorTick.bCanEverTick = false; // 手机架构：低频定时器，不开 Tick
+
+	// 旧单资源放置路径（ALDBuildPiece::TryPlace）的造价兜底；
+	// 正式造价建议 BuildCosts()（石头+木板），建造表已登记
+	CostResource = TEXT("Stone");
+	CostAmount = 8;
+	MaxHealth = SuggestedMaxHealth;
+	Health = MaxHealth;
+
+	// 基座走继承的 Mesh 组件（建造 ghost 预览/占位盒口径与之
+	// 对齐）；本类无碰撞，交互与防穿靠 HitBox（同土窑口径：
+	// 正式网格简单碰撞不可靠，不靠它挡射线）
+	if (Mesh)
+	{
+		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Mesh->SetCastShadow(false); // 默认均衡档阴影预算留给建筑/角色
+	}
+
+	// 拼装件走共享布局表（与建造 ghost 实形同表，见
+	// GetPlaceholderPartLayouts）：BaseSlab 落到继承的
+	// Mesh（位置/缩放按布局表），其余进 AssemblyParts。
+	// 蓝图指定正式基座网格时 BeginPlay 不覆盖 Mesh。
+	for (const FLDPreviewPartLayout& Layout : GetPlaceholderPartLayouts())
+	{
+		if (Layout.PartName == FName(TEXT("BaseSlab")))
+		{
+			if (Mesh)
+			{
+				Mesh->SetRelativeLocation(Layout.Location);
+				Mesh->SetRelativeScale3D(Layout.Scale);
+				Mesh->SetRelativeRotation(Layout.Rotation);
+			}
+			continue;
+		}
+		UStaticMeshComponent* Part =
+			CreateDefaultSubobject<UStaticMeshComponent>(*Layout.PartName.ToString());
+		Part->SetupAttachment(RootComponent);
+		Part->SetRelativeLocation(Layout.Location);
+		Part->SetRelativeScale3D(Layout.Scale);
+		Part->SetRelativeRotation(Layout.Rotation);
+		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision); // 碰撞归 HitBox
+		Part->SetCastShadow(false);
+		AssemblyParts.Add(Part);
+	}
+	AssemblyTintMaterials.SetNum(AssemblyParts.Num());
+
+	auto MakeStateMesh = [this](const TCHAR* Name) -> UStaticMeshComponent*
+	{
+		UStaticMeshComponent* Comp =
+			CreateDefaultSubobject<UStaticMeshComponent>(Name);
+		Comp->SetupAttachment(RootComponent);
+		Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Comp->SetCastShadow(false);
+		Comp->SetMobility(EComponentMobility::Movable); // 状态显隐需 Movable
+		return Comp;
+	};
+	// 窑口黑洞面：窑膛正面（X+ 面约在 x=30）内凹示意
+	// （约 8x46x40cm），常驻
+	MouthMesh = MakeStateMesh(TEXT("MouthMesh"));
+	MouthMesh->SetRelativeLocation(FVector(31.f, 0.f, 40.f));
+	MouthMesh->SetRelativeScale3D(FVector(0.08f, 0.46f, 0.4f));
+	// 窑火光：窑口内橙黄扁块（约 6x34x16cm），烧制中才显
+	EmberGlowMesh = MakeStateMesh(TEXT("EmberGlowMesh"));
+	EmberGlowMesh->SetRelativeLocation(FVector(33.f, 0.f, 28.f));
+	EmberGlowMesh->SetRelativeScale3D(FVector(0.06f, 0.34f, 0.16f));
+	EmberGlowMesh->SetVisibility(false);
+	// 烟件三块：烟囱口上方逐块变大上飘示意（静态拼装，
+	// 无粒子/无动画定时器，显隐在 RefreshVisual）
+	for (int32 Index = 0; Index < 3; ++Index)
+	{
+		UStaticMeshComponent* Smoke = MakeStateMesh(
+			*FString::Printf(TEXT("SmokeMesh%d"), Index));
+		const float F = static_cast<float>(Index);
+		Smoke->SetRelativeLocation(FVector(-42.f - 6.f * F, 4.f * F,
+			168.f + 32.f * F));
+		const float S = 0.22f + 0.1f * F;
+		Smoke->SetRelativeScale3D(FVector(S, S, S * 0.8f));
+		Smoke->SetVisibility(false);
+		SmokeMeshes.Add(Smoke);
+	}
+	SmokeTintMaterials.SetNum(SmokeMeshes.Num());
+	// 成品陶罐堆：窑侧赭褐扁堆，有待取陶罐才显；不在 ghost
+	// 布局表内（空窑无罐，与实放一致）
+	PotPileMesh = MakeStateMesh(TEXT("PotPileMesh"));
+	PotPileMesh->SetRelativeLocation(FVector(28.f, -60.f, 16.f));
+	PotPileMesh->SetRelativeScale3D(FVector(0.36f, 0.34f, 0.2f));
+	PotPileMesh->SetVisibility(false);
+
+	// 窑火点光源：窑口前方暖光，无阴影全档不开（见头文件
+	// 类注释）；默认隐藏，RefreshVisual 按烧制+距离开关
+	KilnLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("KilnLight"));
+	KilnLight->SetupAttachment(RootComponent);
+	KilnLight->SetRelativeLocation(FVector(60.f, 0.f, 55.f));
+	KilnLight->SetMobility(EComponentMobility::Movable);
+	KilnLight->SetCastShadows(false);
+	KilnLight->SetIntensity(LightIntensity);
+	KilnLight->SetAttenuationRadius(LightRadius);
+	KilnLight->SetLightColor(FLinearColor(FColor(255, 160, 75)));
+	KilnLight->SetVisibility(false);
+
+	HitBox = CreateDefaultSubobject<UBoxComponent>(TEXT("HitBox"));
+	HitBox->SetupAttachment(RootComponent);
+	// 陶器坊约宽 180cm、深 150cm、高 160cm（含烟囱）：盒体罩住
+	// 整座陶器坊供射线命中与防穿窑，不挡感染者/战斗射线（陶器坊
+	// 不是掩体，与土窑同口径，只多挡 Pawn 防玩家站进窑体）
+	HitBox->InitBoxExtent(FVector(90.f, 75.f, 80.f));
+	HitBox->SetRelativeLocation(FVector(0.f, 0.f, 80.f));
+	HitBox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	HitBox->SetCollisionObjectType(ECC_WorldStatic);
+	HitBox->SetCollisionResponseToAllChannels(ECR_Ignore);
+	HitBox->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+	HitBox->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+}
+
+void ALDPottery::BeginPlay()
+{
+	Super::BeginPlay();
+	if (PotteryId.IsNone())
+	{
+		// 自建件/手工摆放没填 Id：按落点坐标派生（10cm 粒度，
+		// 建造吸附 300cm 网格下同点叠放才会撞，见存档注释）
+		const FVector Loc = GetActorLocation();
+		PotteryId = FName(*FString::Printf(TEXT("Pottery_Built_%d_%d"),
+			FMath::RoundToInt(Loc.X / 10.f), FMath::RoundToInt(Loc.Y / 10.f)));
+	}
+	// 新陶器坊空窑起步（读档后以存档为准 ApplySave 覆盖；存档
+	// 字段/守卫见存档结构注释，集成升版前读档清零为已知缺口）
+	BatchState = ELDPotteryBatchState::Idle;
+	BatchRemainingSeconds = 0.f;
+	ReadyClayPotCount = 0;
+	bRainSlowed = false;
+	bAcidRainPaused = false;
+	bPausedCached = false;
+	EnsurePlaceholderVisuals();
+	RefreshPausedCache(/*bBroadcast=*/false);
+	RefreshVisual();
+	RefreshTimer(); // 空窑不启表，开窑后 StartBatch 再启
+}
+
+void ALDPottery::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	GetWorldTimerManager().ClearTimer(FiringTimer);
+	Super::EndPlay(EndPlayReason);
+}
+
+bool ALDPottery::Interact(AActor* Interactor)
+{
+	AActor* Who = Interactor;
+	if (!Who)
+	{
+		Who = UGameplayStatics::GetPlayerPawn(this, 0);
+	}
+	if (!Who)
+	{
+		return false;
+	}
+	if (FVector::Dist2D(Who->GetActorLocation(), GetActorLocation()) > InteractRange)
+	{
+		return false; // 与土窑 Interact 同口径：距离校验在被交互方
+	}
+	RefreshPausedCache(/*bBroadcast=*/true); // 提示/分发前天气状态对齐当刻
+	RefreshVisual(); // 玩家已在跟前，窑火光/陶罐堆/光源立即对齐当前状态
+	if (OnPotteryInteractRequested.IsBound())
+	{
+		// 集成方按修理/取货/开窑优先级分发（见委托注释）；
+		// 无可做动作时由集成方 Toast 说明（烧制中/料不足等），
+		// 本类不碰背包也无法判断玩家带了什么
+		OnPotteryInteractRequested.Broadcast(this, Who);
+		return true;
+	}
+	// 无监听不做免费兜底：开窑/取货都要动背包（主角 Interact
+	// 分支绑委托后正常玩法走不到这里）
+	return false;
+}
+
+FText ALDPottery::GetStatusText() const
+{
+	// 优先级与集成方分发一致：破损修理 > 取陶罐 > 烧制中 > 开窑
+	if (IsBroken())
+	{
+		return FText::Format(
+			FText::FromString(TEXT("陶器坊破损，修理后才能开窑（待取陶罐 x{0}）")),
+			FText::AsNumber(ReadyClayPotCount));
+	}
+	if (ReadyClayPotCount > 0)
+	{
+		return FText::Format(
+			FText::FromString(TEXT("取陶罐 x{0}{1}")),
+			FText::AsNumber(ReadyClayPotCount),
+			FText::FromString(IsFiring()
+				? TEXT("（下一批烧制中）") : TEXT("")));
+	}
+	if (IsFiring())
+	{
+		if (bAcidRainPaused)
+		{
+			return FText::Format(
+				FText::FromString(TEXT("酸雨暂停烧制（还剩约 {0} 秒，酸雨停继续）")),
+				FText::AsNumber(FMath::CeilToInt(GetBatchRemainingSeconds())));
+		}
+		if (bRainSlowed)
+		{
+			return FText::Format(
+				FText::FromString(TEXT("下雨烧制半速（还剩约 {0} 秒进度）")),
+				FText::AsNumber(FMath::CeilToInt(GetBatchRemainingSeconds())));
+		}
+		return FText::Format(
+			FText::FromString(TEXT("烧制中（还剩约 {0} 秒，出陶罐 x{1}）")),
+			FText::AsNumber(FMath::CeilToInt(GetBatchRemainingSeconds())),
+			FText::AsNumber(FMath::Max(ClayPotsPerBatch, 1)));
+	}
+	return FText::Format(
+		FText::FromString(TEXT("投黏土 x{0} + 木炭 x{1} 开窑烧陶罐（约 {2} 秒出陶罐 x{3}）")),
+		FText::AsNumber(FMath::Max(ClayPerBatch, 1)),
+		FText::AsNumber(FMath::Max(CharcoalPerBatch, 1)),
+		FText::AsNumber(FMath::RoundToInt(FMath::Max(FiringSeconds, 1.f))),
+		FText::AsNumber(FMath::Max(ClayPotsPerBatch, 1)));
+}
+
+bool ALDPottery::CanStartBatch(FString& OutReason) const
+{
+	if (IsBroken())
+	{
+		OutReason = TEXT("陶器坊破损，修理后才能开窑");
+		return false;
+	}
+	if (IsFiring())
+	{
+		OutReason = FString::Printf(
+			TEXT("陶器坊烧制中，还剩约 %d 秒"), FMath::CeilToInt(GetBatchRemainingSeconds()));
+		return false;
+	}
+	if (GetFreeReadyCapacity() < FMath::Max(ClayPotsPerBatch, 1))
+	{
+		OutReason = TEXT("窑边陶罐堆满了，先取走陶罐再开窑");
+		return false;
+	}
+	OutReason.Reset();
+	return true;
+}
+
+bool ALDPottery::StartBatch(AActor* Interactor)
+{
+	FString Reason;
+	if (!CanStartBatch(Reason))
+	{
+		return false; // 破损/烧制中/成品仓满：不改状态，集成方退回已扣黏土/木炭
+	}
+	BatchState = ELDPotteryBatchState::Firing;
+	BatchRemainingSeconds = FMath::Max(FiringSeconds, 1.f);
+	RefreshPausedCache(/*bBroadcast=*/true);
+	RefreshTimer();
+	RefreshVisual();
+	// 开窑动了背包与批状态，标脏合并自动存（烧制推进不标脏，
+	// 口径见存档结构注释）
+	ULDSaveSubsystem::MarkDirty(this);
+	OnBatchStarted.Broadcast(this, Interactor,
+		FMath::Max(ClayPerBatch, 1), FMath::Max(CharcoalPerBatch, 1));
+	OnPotteryStateChanged.Broadcast(this);
+	return true;
+}
+
+int32 ALDPottery::TakeClayPots(int32 Count, AActor* Interactor)
+{
+	const int32 Taken = FMath::Min(FMath::Max(ReadyClayPotCount, 0),
+		FMath::Max(Count, 0));
+	if (Taken <= 0)
+	{
+		return 0; // 成品仓空/满包（容量 0）：不扣成品，剩余留窑
+	}
+	ReadyClayPotCount -= Taken;
+	RefreshVisual();
+	ULDSaveSubsystem::MarkDirty(this);
+	OnClayPotsTaken.Broadcast(this, Interactor, Taken);
+	OnPotteryStateChanged.Broadcast(this);
+	return Taken;
+}
+
+int32 ALDPottery::AddReadyClayPots(int32 Units)
+{
+	if (Units <= 0)
+	{
+		return 0;
+	}
+	const int32 Before = ReadyClayPotCount;
+	ReadyClayPotCount = FMath::Clamp(ReadyClayPotCount + Units, 0,
+		FMath::Max(ReadyCapacity, 1));
+	RefreshVisual();
+	if (ReadyClayPotCount != Before)
+	{
+		OnPotteryStateChanged.Broadcast(this);
+	}
+	return ReadyClayPotCount - Before;
+}
+
+void ALDPottery::SimulateSeconds(float Seconds, bool bIgnorePauses)
+{
+	float SpeedFactor = 1.f;
+	if (!bIgnorePauses)
+	{
+		RefreshPausedCache(/*bBroadcast=*/true);
+		SpeedFactor = GetSpeedFactor();
+	}
+	const float Step = FMath::Max(CheckIntervalSeconds, 1.f);
+	float Remaining = FMath::Max(Seconds, 0.f);
+	int32 Guard = 0;
+	while (Remaining > 0.f && Guard++ < 100000)
+	{
+		const float Dt = FMath::Min(Step, Remaining);
+		StepFiring(Dt, SpeedFactor);
+		Remaining -= Dt;
+		if (!IsFiring() || SpeedFactor <= 0.f)
+		{
+			break; // 空窑/暂停中，后续步进无事可做
+		}
+	}
+	RefreshTimer();
+	RefreshVisual();
+}
+
+bool ALDPottery::RefreshPauseState()
+{
+	const bool bPaused = RefreshPausedCache(/*bBroadcast=*/true);
+	RefreshTimer(); // 修理后烧制中保证跑表恢复推进
+	RefreshVisual();
+	return bPaused;
+}
+
+float ALDPottery::GetBatchProgress01() const
+{
+	if (!IsFiring())
+	{
+		return 0.f;
+	}
+	return FMath::Clamp(1.f - BatchRemainingSeconds
+		/ FMath::Max(FiringSeconds, 1.f), 0.f, 1.f);
+}
+
+bool ALDPottery::IsBroken() const
+{
+	// 破损线同土窑口径：耐久 <= 上限 30% 停工。
+	// MaxHealth 异常（<=0）时按未破损处理不锁死设施
+	return MaxHealth > 0.f
+		&& Health <= MaxHealth * FMath::Clamp(BrokenHealthFraction, 0.f, 1.f);
+}
+
+float ALDPottery::GetSpeedFactor() const
+{
+	if (bAcidRainPaused || IsBroken())
+	{
+		return 0.f; // 酸雨/破损暂停优先于雨天半速
+	}
+	if (bRainSlowed)
+	{
+		return FMath::Clamp(RainSpeedFactor, 0.f, 1.f);
+	}
+	return 1.f;
+}
+
+float ALDPottery::GetLightAttractionBonusAt(const FVector& Location) const
+{
+	const float Bonus = GetAttractionBonus();
+	if (Bonus <= 0.f)
+	{
+		return 0.f;
+	}
+	const float Dist = FVector::Dist2D(Location, GetActorLocation());
+	const float Full = FMath::Max(AttractionFullRadius, 0.f);
+	// 外半径填反（<= 满额半径）时钳到满额+1 防除零/负衰减
+	const float Outer = FMath::Max(AttractionOuterRadius, Full + 1.f);
+	if (Dist <= Full)
+	{
+		return Bonus;
+	}
+	if (Dist >= Outer)
+	{
+		return 0.f;
+	}
+	return Bonus * (1.f - (Dist - Full) / (Outer - Full));
+}
+
+FString ALDPottery::GetDemolishBlockReason() const
+{
+	if (IsFiring())
+	{
+		return TEXT("陶器坊烧制中，不能拆除（等这一批烧完）");
+	}
+	if (ReadyClayPotCount > 0)
+	{
+		return FString::Printf(
+			TEXT("窑边还有陶罐 x%d，先取走再拆除"), ReadyClayPotCount);
+	}
+	return FString();
+}
+
+FLDPotterySaveData ALDPottery::ExportSave() const
+{
+	FLDPotterySaveData Data;
+	Data.PotteryId = PotteryId;
+	Data.Location = GetActorLocation();
+	Data.Rotation = GetActorRotation();
+	Data.Health = Health;
+	Data.BatchState = BatchState;
+	Data.BatchRemainingSeconds = GetBatchRemainingSeconds();
+	Data.ReadyClayPotCount = ReadyClayPotCount;
+	return Data;
+}
+
+void ALDPottery::ApplySave(const FLDPotterySaveData& Data)
+{
+	// PotteryId 以本陶器坊配置/派生为准不被存档覆盖；
+	// Location/Rotation 不传送（落点以建造重生/关卡为准，
+	// 同土窑口径）；Health >=0 才钳制恢复（-1 未记录不覆盖）
+	if (Data.Health >= 0.f)
+	{
+		Health = FMath::Clamp(Data.Health, 0.f, FMath::Max(MaxHealth, 1.f));
+	}
+	BatchState = Data.BatchState;
+	BatchRemainingSeconds = IsFiring()
+		? FMath::Clamp(Data.BatchRemainingSeconds, 0.f,
+			FMath::Max(FiringSeconds, 1.f))
+		: 0.f;
+	ReadyClayPotCount = FMath::Clamp(Data.ReadyClayPotCount, 0,
+		FMath::Max(ReadyCapacity, 1));
+	// 存档烧制剩余 0（坏档/恰在完成刻存档）：按一批完成结算
+	// 入仓防卡死在「烧制中还剩 0 秒」；开窑时已保证成品仓
+	// 装得下，钳制兜底不溢出
+	if (IsFiring() && BatchRemainingSeconds <= 0.f)
+	{
+		BatchState = ELDPotteryBatchState::Idle;
+		ReadyClayPotCount = FMath::Clamp(
+			ReadyClayPotCount + FMath::Max(ClayPotsPerBatch, 1), 0,
+			FMath::Max(ReadyCapacity, 1));
+	}
+	// 直接落状态不广播事件：读档恢复不该被任务/UI 误报成
+	// 新事件（同土窑 ApplySave 口径），也不标脏
+	RefreshPausedCache(/*bBroadcast=*/false);
+	RefreshTimer();
+	RefreshVisual();
+}
+
+bool ALDPottery::RefreshWeatherCache()
+{
+	bRainSlowed = false;
+	if (ALDWeatherSystem* WeatherSys = ResolveWeather())
+	{
+		bRainSlowed = WeatherSys->CurrentWeather == ELDWeather::Rain;
+	}
+	// 酸雨未必伴随普通雨（天气系统调度酸雨时普通雨可能已停），
+	// 再查主角酸雨组件；找不到主角/组件按无酸雨处理
+	bAcidRainPaused = false;
+	if (APawn* Pawn = UGameplayStatics::GetPlayerPawn(this, 0))
+	{
+		if (const ULDAcidRainComponent* AcidRain =
+			Pawn->FindComponentByClass<ULDAcidRainComponent>())
+		{
+			bAcidRainPaused = AcidRain->IsAcidRaining();
+		}
+	}
+	return bAcidRainPaused || IsBroken();
+}
+
+bool ALDPottery::RefreshPausedCache(bool bBroadcast)
+{
+	const bool bPaused = RefreshWeatherCache();
+	if (bPaused != bPausedCached)
+	{
+		bPausedCached = bPaused;
+		if (bBroadcast)
+		{
+			OnPausedChanged.Broadcast(this, bPausedCached);
+		}
+	}
+	return bPausedCached;
+}
+
+ALDWeatherSystem* ALDPottery::ResolveWeather()
+{
+	if (ALDWeatherSystem* Cached = Weather.Get())
+	{
+		return Cached;
+	}
+	// 只在未缓存/已失效时全图找一次（关卡天气单例）；找到后
+	// 弱引用缓存，之后每拍只读枚举不扫描。找不到返回
+	// nullptr 按无雨处理（见头文件类注释，不锁死设施）
+	ALDWeatherSystem* Found = Cast<ALDWeatherSystem>(
+		UGameplayStatics::GetActorOfClass(this, ALDWeatherSystem::StaticClass()));
+	Weather = Found;
+	return Found;
+}
+
+void ALDPottery::FiringCheck()
+{
+	RefreshPausedCache(/*bBroadcast=*/true);
+	StepFiring(FMath::Max(CheckIntervalSeconds, 1.f), GetSpeedFactor());
+	RefreshTimer(); // 一批完成即停表，回到零轮询
+	// 视觉距离裁剪：远处只推进数值不刷窑火光/光源（烧制照常，
+	// 见类注释）；玩家靠近后下一拍补刷，交互时另有强刷。
+	// 例外：一批完成时光源必须关（不看距离），故完成拍无条件
+	// 刷一次防远距留一盏无主光源（同土窑口径）
+	if (!IsFiring())
+	{
+		RefreshVisual();
+		return;
+	}
+	if (APawn* Pawn = UGameplayStatics::GetPlayerPawn(this, 0))
+	{
+		if (FVector::Dist2D(Pawn->GetActorLocation(), GetActorLocation())
+			<= VisualCullDistance)
+		{
+			RefreshVisual();
+		}
+	}
+}
+
+void ALDPottery::StepFiring(float DeltaSeconds, float SpeedFactor)
+{
+	if (DeltaSeconds <= 0.f || !IsFiring() || SpeedFactor <= 0.f)
+	{
+		return; // 空窑/酸雨破损暂停：进度保留、不吞料，恢复自动继续
+	}
+	// 普通雨 SpeedFactor = RainSpeedFactor（0.5）半速推进
+	BatchRemainingSeconds = FMath::Max(
+		BatchRemainingSeconds - DeltaSeconds * SpeedFactor, 0.f);
+	if (BatchRemainingSeconds > 0.f)
+	{
+		return;
+	}
+	// 一批完成：入成品仓（开窑时已保证装得下，钳制兜底防
+	// 蓝图改小 ReadyCapacity 后溢出）。只广播不标脏：一批
+	// 完成标脏会让自动存周期写盘，窑内状态靠下一次存档捕获
+	// 当刻值（见存档注释）
+	BatchState = ELDPotteryBatchState::Idle;
+	const int32 Before = ReadyClayPotCount;
+	ReadyClayPotCount = FMath::Clamp(
+		ReadyClayPotCount + FMath::Max(ClayPotsPerBatch, 1), 0,
+		FMath::Max(ReadyCapacity, 1));
+	OnBatchFinished.Broadcast(this, ReadyClayPotCount - Before,
+		ReadyClayPotCount);
+	OnPotteryStateChanged.Broadcast(this);
+}
+
+void ALDPottery::RefreshTimer()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	FTimerManager& Timers = World->GetTimerManager();
+	if (!IsFiring())
+	{
+		Timers.ClearTimer(FiringTimer);
+	}
+	else if (!Timers.IsTimerActive(FiringTimer))
+	{
+		const float Interval = FMath::Max(CheckIntervalSeconds, 1.f);
+		// 首拍随机错峰：多座陶器坊不与土窑/鞣皮架同帧齐跳
+		Timers.SetTimer(FiringTimer, this,
+			&ALDPottery::FiringCheck, Interval, /*bLoop=*/true,
+			/*FirstDelay=*/FMath::FRandRange(0.1f, Interval));
+	}
+}
+
+void ALDPottery::EnsurePlaceholderVisuals()
+{
+	// 引擎内置 Cube（100cm 边长，与土窑占位同口径）：正式
+	// 网格未导入/未指定时仍有实体+末世染色，不隐形不白膜。
+	// 加载失败静默（陶器坊数值照常运转）。
+	UStaticMesh* Cube = LoadObject<UStaticMesh>(
+		nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	if (!Cube)
+	{
+		return;
+	}
+	// 基座：蓝图已指定正式网格不动；否则占位 Cube+石灰褐
+	// 染色（BeginPlay 先于建造组件占位盒检查，HasMesh 为真
+	// 不会被通用占位盒覆盖，同土窑口径）
+	if (Mesh && !Mesh->GetStaticMesh())
+	{
+		Mesh->SetStaticMesh(Cube);
+		ApplyPlaceholderTint(BaseTintMaterial, Mesh, BasePlaceholderColor());
+	}
+	// 拼装件与布局表同序（BaseSlab 已落 Mesh 跳过）：按件名
+	// 染色，蓝图已给组件指定网格时不覆盖
+	int32 AssemblyIndex = 0;
+	for (const FLDPreviewPartLayout& Layout : GetPlaceholderPartLayouts())
+	{
+		if (Layout.PartName == FName(TEXT("BaseSlab")))
+		{
+			continue;
+		}
+		if (!AssemblyParts.IsValidIndex(AssemblyIndex))
+		{
+			break;
+		}
+		UStaticMeshComponent* Part = AssemblyParts[AssemblyIndex];
+		if (Part && !Part->GetStaticMesh())
+		{
+			Part->SetStaticMesh(Cube);
+			ApplyPlaceholderTint(AssemblyTintMaterials[AssemblyIndex],
+				Part, ColorForPart(Layout.PartName));
+		}
+		++AssemblyIndex;
+	}
+	if (MouthMesh && !MouthMesh->GetStaticMesh())
+	{
+		MouthMesh->SetStaticMesh(Cube);
+		ApplyPlaceholderTint(MouthTintMaterial, MouthMesh, MouthColor());
+	}
+	if (EmberGlowMesh && !EmberGlowMesh->GetStaticMesh())
+	{
+		EmberGlowMesh->SetStaticMesh(Cube);
+		ApplyPlaceholderTint(EmberGlowTintMaterial, EmberGlowMesh,
+			EmberGlowColor(), /*bEmissive=*/true);
+	}
+	for (int32 Index = 0; Index < SmokeMeshes.Num(); ++Index)
+	{
+		UStaticMeshComponent* Smoke = SmokeMeshes[Index];
+		if (Smoke && !Smoke->GetStaticMesh())
+		{
+			Smoke->SetStaticMesh(Cube);
+			ApplyPlaceholderTint(SmokeTintMaterials[Index],
+				Smoke, SmokeColor());
+		}
+	}
+	if (PotPileMesh && !PotPileMesh->GetStaticMesh())
+	{
+		PotPileMesh->SetStaticMesh(Cube);
+		ApplyPlaceholderTint(PileTintMaterial,
+			PotPileMesh, PotPileColor());
+	}
+}
+
+void ALDPottery::RefreshVisual()
+{
+	const bool bFiring = IsFiring();
+	// 玩家距离裁剪：远于 VisualCullDistance 关光源+烟件
+	// （烧制照常）；找不到玩家按远距处理（光源不常亮）
+	bool bPlayerNear = false;
+	if (APawn* Pawn = UGameplayStatics::GetPlayerPawn(this, 0))
+	{
+		bPlayerNear = FVector::Dist2D(Pawn->GetActorLocation(),
+			GetActorLocation()) <= VisualCullDistance;
+	}
+	if (EmberGlowMesh)
+	{
+		EmberGlowMesh->SetVisibility(bFiring);
+		if (bFiring)
+		{
+			// 窑火状态色：酸雨/破损暂停暗红（火被压）> 烧制
+			// 橙黄（普通雨半速火还在烧、保持橙黄）
+			ApplyPlaceholderTint(EmberGlowTintMaterial, EmberGlowMesh,
+				IsPaused() ? EmberGlowPausedColor() : EmberGlowColor(),
+				/*bEmissive=*/true);
+		}
+	}
+	for (UStaticMeshComponent* Smoke : SmokeMeshes)
+	{
+		if (Smoke)
+		{
+			Smoke->SetVisibility(bFiring && bPlayerNear);
+		}
+	}
+	if (KilnLight)
+	{
+		// 光源参数按当前属性对齐（蓝图改过强度/半径时生效）；
+		// 只在可见时写，远距不做无用功。仅烧制中亮（暂停含
+		// 在烧制内、窑火未熄，同土窑口径）
+		const bool bLightOn = bFiring && bPlayerNear;
+		KilnLight->SetVisibility(bLightOn);
+		if (bLightOn)
+		{
+			KilnLight->SetIntensity(LightIntensity);
+			KilnLight->SetAttenuationRadius(LightRadius);
+		}
+	}
+	if (PotPileMesh)
+	{
+		PotPileMesh->SetVisibility(ReadyClayPotCount > 0);
+	}
+}
+
+void ALDPottery::ApplyPlaceholderTint(UMaterialInstanceDynamic*& Mid,
+	UStaticMeshComponent* MeshComp, const FLinearColor& Color,
+	bool bEmissive)
+{
+	if (!MeshComp)
+	{
+		return;
+	}
+	if (!Mid)
+	{
+		// 基础形自带 BasicShapeMaterial（Color 参数）；MID 只建
+		// 一次缓存复用，后续只改参数，不每拍新建材质（手机内存）
+		Mid = MeshComp->CreateDynamicMaterialInstance(0);
+	}
+	if (Mid)
+	{
+		// 同名参数全写：BasicShapeMaterial 认 Color，带
+		// BaseColor/Tint 参数的母材质也生效，无同名参数则无-op
+		// （与土窑占位色同口径）
+		Mid->SetVectorParameterValue(TEXT("Color"), Color);
+		Mid->SetVectorParameterValue(TEXT("BaseColor"), Color);
+		Mid->SetVectorParameterValue(TEXT("Tint"), Color);
+		if (bEmissive)
+		{
+			// 窑火自发光：母材质带同名参数才生效，无则靠 Color
+			// 橙黄本身示意（不依赖 emissive 也不白膜）
+			Mid->SetVectorParameterValue(TEXT("EmissiveColor"), Color);
+			Mid->SetScalarParameterValue(TEXT("EmissiveIntensity"), 2.f);
+		}
+	}
+}
