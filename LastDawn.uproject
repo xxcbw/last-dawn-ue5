@@ -1,0 +1,17 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.5",
+	"Category": "Games",
+	"Description": "最后曙光 LAST DAWN - UE5 Android 版（末世生存）。网页版/公众 v58 为独立轨道，本工程不与其共享存档。",
+	"Modules": [
+		{ "Name": "LastDawn", "Type": "Runtime", "LoadingPhase": "Default" }
+	],
+	"Plugins": [
+		{ "Name": "EnhancedInput", "Enabled": true },
+		{ "Name": "EngineCameras", "Enabled": true },
+		{ "Name": "AndroidFileServer", "Enabled": true, "SupportedTargetPlatforms": ["Android"] },
+		{ "Name": "PythonScriptPlugin", "Enabled": true },
+		{ "Name": "EditorScriptingUtilities", "Enabled": true }
+	],
+	"TargetPlatforms": ["Android", "Windows"]
+}

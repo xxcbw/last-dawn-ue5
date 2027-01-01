@@ -1,0 +1,71 @@
+SC_NoiseDecoyRingLoop.ogg / SC_NoiseDecoyClatter.ogg /
+SC_WatchtowerAlarmBell.ogg — 自制程序化生成（无第三方素材）
+================================================================
+
+文件与用途（Catalog 槽位见 ULDAudioManager，Catalog 现 25 槽）：
+  - Content/Audio/Ambient/SC_NoiseDecoyRingLoop.ogg
+    锈铃罐落地持续铃声循环，Catalog 槽 NoiseDecoyRingLoop
+    （/Game/Audio/Ambient/SC_NoiseDecoyRingLoop，须开 Looping）。
+    播放由 ALDNoiseDecoy 自带 UAudioComponent 负责（最近 2 罐/
+    距离衰减/发条渐弱/切后台暂停/热降级只出声 1 罐，见
+    Docs/NoiseDecoy.md §5.5），Catalog 槽供预加载与统一登记。
+  - Content/Audio/SFX/SC_NoiseDecoyClatter.ogg
+    锈铃罐落地哐啷，Catalog 槽 NoiseDecoyClatter，
+    ULDAudioManager::PlayNoiseDecoyClatter（落地首拍）。
+  - Content/Audio/SFX/SC_WatchtowerAlarmBell.ogg
+    瞭望塔警钟三声，Catalog 槽 WatchtowerAlarmBell，
+    ULDAudioManager::PlayWatchtowerAlarmBell（警报边沿/节流内，
+    Alarm 类别 90 m 可闻、每塔 4 s 节流、并发上限 2）。
+
+来源说明：2027-01-01 铃声/警钟批程序化自制，不含任何第三方
+录音/采样，无授权风险，可随项目任意使用、修改、再分发（等同
+CC0 口径对待，与 SC_ThrowableSFX / SC_FlareSFX 先例一致）。
+铃/钟均为非谐泛音列合成，未借用既有音效冒充。听感不满意可
+同名替换 CC0 真录音，代码与导入路径无需改动（替换时须在本
+目录补记来源+许可）。
+
+生成参数（Tools/generate_bell_sfx.py，python3 标准库
+math/random/wave/struct，确定性种子，可复现重跑；44100 Hz /
+单声道 / 16-bit PCM 中间 WAV，再 ffmpeg 编码 OGG）：
+  通用：编码命令 ffmpeg -i <name>.wav -c:a libvorbis -q:a 5
+  <name>.ogg（单声道 3D 空间化口径，手机预算；音效不增加
+  渲染负载，默认均衡档口径不变）。
+
+  1) SC_NoiseDecoyRingLoop（3.00 s 循环，种子 20270121，
+     44790 字节，RMS -18.0 dBFS、峰值 -5.5 dBFS）
+     选循环而非每 1.5 s 脉冲触发一次性声：单声道持续解码比
+     反复 Spawn 声道起播更省电，且音量可随距离/发条渐弱
+     连续平滑。双铃交替 11 击/秒（33 击/循环），两铃基频
+     2480/3130 Hz，非谐泛音列 1/2.74/5.43/8.21（衰减 tau
+     0.16/0.09/0.045/0.02 s），每 3 击小重音 + 1.5 s 呼吸
+     包络（与引怪脉冲同周期）；罐身共鸣 587/881 Hz、锤头
+     咔哒、46 个碎玻璃细响、发条齿轮带通噪声（500~1800 Hz，
+     22 Hz 调幅）垫底。无缝：敲击/细响尾巴取模回绕、调幅与
+     包络取整数周期、齿轮噪声 0.25 s 等功率交叉淡化；解码
+     后首尾采样差 311（全程最大相邻采样差 8914），接缝无
+     电平跳变。代码侧基准音量 0.7（Config.RingLoopVolume），
+     归音效音量组。
+
+  2) SC_NoiseDecoyClatter（0.85 s，种子 20270122，13247 字节，
+     峰值 -3.0 dBFS、RMS -21.4 dBFS）
+     铁罐主撞泛音列 392/587/941/1470/2210/3320 Hz + 120->65 Hz
+     闷响 + 撞击噪声爆；0.17/0.31 s 两次弹跳小撞（幅度
+     0.45/0.22、音高 x1.06/x1.12）；34 个碎玻璃散落细响；
+     0.05~0.45 s 滚动刮擦底。代码侧音量倍率 0.9。
+
+  3) SC_WatchtowerAlarmBell（4.60 s，种子 20270123，
+     21115 字节，峰值 -3.0 dBFS、RMS -18.1 dBFS）
+     锈警钟三声（0/1.15/2.30 s，幅度 1/0.92/0.85），基频
+     329.63 Hz，分音列 hum 0.5 / prime 1 / tierce 1.189 /
+     quint 1.5 / nominal 2 / 2.74 / 3.36 / 4.07 / 5.43
+     （tau 1.60~0.08 s），prime/nominal 加 ±0.8 Hz 失谐副音
+     做锈钟拍频；钟舌撞击带通噪声 + 98 Hz 钟体闷响（远距离
+     靠低频传）。代码侧音量倍率 0.95，Alarm 类别距离衰减
+     90 m、每塔节流键 4 s 防威胁数递增时逐秒重敲。
+
+验证：ffmpeg/ffprobe 解码通过（三件均 vorbis / 44100 Hz /
+单声道，时长与上一致），volumedetect 峰值/RMS 与生成口径
+一致，铃声循环接缝采样连续。未在 UE 编辑器导入/试听（本机
+无 UE、无显卡），实际听感/音量平衡（尤其铃声穿透环境声、
+警钟 60~90 m 可闻度）待首次 PIE + 真机验收；不要据此声称
+已导入或已在真机听到。

@@ -1,0 +1,41 @@
+# 《最后曙光 LAST DAWN》UE5 工程 .gitignore
+# 原则：只提交源码/配置/源素材/脚本；引擎生成物、打包产物、密钥一律不进仓库。
+# 公开仓库红线：.keystore 与填了真实密码的配置绝不提交（见 Docs/Packaging.md 第 4 节）。
+
+# UE 生成目录
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+Build/Android/
+Packaged/
+
+# IDE / 工程文件（由 .uproject 生成）
+.vs/
+.vscode/
+.idea/
+*.sln
+*.suo
+*.user
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.opendb
+
+# 签名密钥（正式 keystore 本地保管，云构建用完即删）
+*.keystore
+*.jks
+
+# CI 产物与日志（GitHub Actions 本地生成，靠 artifact 下载）
+/artifacts/
+/ci-logs/
+/ci-build.sh
+
+# Python
+__pycache__/
+*.pyc
+
+# 系统杂项
+.DS_Store
+Thumbs.db
+desktop.ini

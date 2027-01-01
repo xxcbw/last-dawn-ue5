@@ -1,0 +1,31 @@
+SC_ColdSnapWindLoop.ogg —— 自制程序化音频（无第三方素材、无录音采样）
+================================================================
+生成脚本：Tools/generate_cold_snap_sfx.py（python3 标准库合成 +
+ffmpeg libvorbis -q:a 5 编码，确定性种子 20270214，可复现）。
+授权：本项目自制，可随游戏自由分发，无需署名。
+
+文件：Content/Audio/Ambient/SC_ColdSnapWindLoop.ogg
+规格：10.00 s 无缝循环、44100 Hz 单声道、105635 字节、
+RMS -21.0 dBFS、峰值 -6.8 dBFS（封顶 -3 dBFS 未触发；解码
+复测 RMS -21.1 / 峰值 -6.6 dBFS）。Catalog 槽 ColdSnapWindLoop
+（/Game/Audio/Ambient/SC_ColdSnapWindLoop），导入须开 Looping、
+压缩质量 40（import_audio_assets.py CATALOG 表已登记）。
+
+合成构成（与普通风声拉开身份：实测 SC_WindDay 能量集中
+400~1000 Hz、RMS 约 -24 dBFS、起伏平缓）：
+- 低频轰鸣底：带通噪声约 60~320 Hz，能量重心压到普通风声以下；
+- 呼啸主体：带通噪声约 280~850 Hz + 窄带哨音正弦扫频
+  720~1080 Hz（寒风过缝隙的尖啸，电平克制防刺耳）；
+- 深阵风起伏：0.1/0.3 Hz 整数周期调幅，逐秒 RMS 起伏约
+  6.7 dB，一阵阵扑面；
+- 稀疏冰碴细响：约 70 个极短干裂小爆点低电平点缀。
+无缝做法：连续噪声层等功率交叉淡化叠回头部，哨音相位解析
+积分且扫频/调幅取整数周期，离散小爆点尾巴取模回绕；解码
+接缝采样差 0.013，远小于正常采样差（p99.9 约 0.083）。
+
+播放口径：ULDAudioManager::SetColdSnapAmbient 驱动（寒潮组件
+开场/结束边沿调用），寒潮进行中在同一 WindLoop 声道顶替普通
+昼/夜风声资产交叉淡变（不双叠两层风声、不另占声道），结束
+切回；基准音量走既有风声口径（寒潮期 GameMode 节拍
+SetWindIntensity(1.0) 拉满），归环境音量组，2D 播放不做距离
+裁剪，切后台暂停/回前台恢复。详见 Docs/ColdSnap.md。

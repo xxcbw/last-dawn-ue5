@@ -1,0 +1,20 @@
+Weapon models in this folder (SM_StoneAxe / SM_WoodenClub /
+SM_WoodenBow / SM_Arrow / SM_Crossbow / SM_Pistol /
+SM_AssaultRifle / SM_Shotgun / SM_SniperRifle .glb)
+
+Source: Poly Pizza model pages listed in SOURCE-weapons.md
+(Quaternius and CreativeTrio models). Each model page states
+"Public Domain (CC0)" and the page data records
+"Licence":"CC0 1.0" (verified 2027-01-01).
+
+License: Public Domain (CC0 1.0)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+You can use this content for personal, educational, and
+commercial purposes, modify it and redistribute it, with no
+attribution required.
+
+Note: Poly Pizza does not bundle a license file with the
+models; this file was written by the Last Dawn project on
+2027-01-01 to record the license as stated on the model
+pages. The .glb files are unmodified downloads.

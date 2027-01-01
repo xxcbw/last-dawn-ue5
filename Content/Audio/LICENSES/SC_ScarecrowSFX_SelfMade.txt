@@ -1,0 +1,77 @@
+SC_ScarecrowTearing.ogg / SC_ScarecrowTornDown.ogg /
+SC_ScarecrowRepaired.ogg — 自制程序化生成（无第三方素材）
+================================================================
+
+文件与用途（Catalog 槽位见 ULDAudioManager，Catalog 现 30 槽）：
+  - Content/Audio/SFX/SC_ScarecrowTearing.ogg
+    感染者撕扯稻草人，Catalog 槽 ScarecrowTearing
+    （/Game/Audio/SFX/SC_ScarecrowTearing），
+    ULDAudioManager::PlayScarecrowTearing（Scarecrow 类别
+    40 m 裁剪、全局节流键 0.9 s、单座 2.5 s 连播、音量随
+    撕扯数 0.55~0.79、音高随机 0.92~1.08）。
+  - Content/Audio/SFX/SC_ScarecrowTornDown.ogg
+    稻草人被撕烂失效，Catalog 槽 ScarecrowTornDown，
+    ULDAudioManager::PlayScarecrowTornDown（破损翻转时播，
+    音量 0.95、音高微扰 +-4%、节流键按座）。
+  - Content/Audio/SFX/SC_ScarecrowRepaired.ogg
+    稻草人修好恢复引怪，Catalog 槽 ScarecrowRepaired，
+    ULDAudioManager::PlayScarecrowRepaired（修回破损线以上
+    时播，音量 0.8、音高不随机作确认反馈、节流键按座）。
+
+来源说明：2027-01-01 稻草人音效资产批程序化自制，不含任何
+第三方录音/采样，无授权风险，可随项目任意使用、修改、再分发
+（等同 CC0 口径对待，与 SC_BellSFX / SC_ThrowableSFX 先例
+一致）。布料/稻草/木杆/麻绳均为噪声与正弦分音合成，未借用
+既有音效冒充。听感不满意可同名替换 CC0 真录音，代码与导入
+路径无需改动（替换时须在本目录补记来源+许可）。
+
+生成参数（Tools/generate_scarecrow_sfx.py，python3 标准库
+math/random/wave/struct，确定性种子，可复现重跑；44100 Hz /
+单声道 / 16-bit PCM 中间 WAV，再 ffmpeg 编码 OGG）：
+  通用：编码命令 ffmpeg -i <name>.wav -c:a libvorbis -q:a 5
+  <name>.ogg（单声道 3D 空间化口径，手机预算；一次性短声
+  不增加常驻解码，默认均衡档口径不变）。合成手法：布料撕裂
+  = 噪声带通扫频（低通 hi - 低通 lo，上下限时变）；稻草哗啦
+  = 颗粒噪声（短衰减噪声粒）过 1500~6000 Hz 带通；木杆闷响
+  = 低频正弦频率下扫衰减；木杆敲定 = 木质非谐分音
+  196/523/1047 Hz 快衰 + 敲击噪声咔哒；麻绳勒紧 = 基频游走
+  正弦 + 43 Hz 粘滑振幅抖动 + 带通摩擦噪声。
+
+  1) SC_ScarecrowTearing（0.75 s，种子 20270131，
+     12035 字节，峰值 -6.0 dBFS、RMS -22.9 dBFS；
+     解码后 volumedetect max -7.8 dB、mean -23.1 dB）
+     布料撕扯三子撕（0.02/0.20/0.40 s，幅度 1/0.75/0.5，
+     快起 8 ms、衰减 tau 90 ms），带通 lo 700->2200 Hz /
+     hi 3000->7500 Hz 扫频（裂口变大由闷转脆）；260 粒
+     稻草窸窣颗粒（0~0.68 s 偏向前段）；低通 450 Hz 布料
+     扑动底跟子撕包络。峰值 -6 dBFS 为连播规格（README
+     待配清单口径），尾巴 0.12 s 淡出收干净，无固定音高
+     成分主导，音高随机 +-8% 仍自然。
+
+  2) SC_ScarecrowTornDown（1.50 s，种子 20270132，
+     19782 字节，峰值 -3.0 dBFS、RMS -17.7 dBFS；
+     解码后 volumedetect max -3.2 dB、mean -17.8 dB）
+     布料大撕裂（0.02 s 起 tau 0.22 s 长撕 + 0.30 s 补撕，
+     带通 lo 600->1800 Hz / hi 2600->6800 Hz 扫频）；稻草
+     崩塌哗啦 560 粒颗粒（0.05~1.38 s 两段分布，中段
+     0.5~0.8 s 最密）；0.48 s 木架断裂咔嚓（900~4200 Hz
+     带通噪声爆 + 低音高木敲）；0.85 s 木杆倒地闷响
+     （正弦 130->58 Hz 下扫 tau 0.16 s + 低通 380 Hz 落地
+     土响）；1.18 s 弹跳小敲 + 稻草落定细粒收尾。
+
+  3) SC_ScarecrowRepaired（0.85 s，种子 20270133，
+     12670 字节，峰值 -6.0 dBFS、RMS -21.4 dBFS；
+     解码后 volumedetect max -6.1 dB、mean -21.4 dB）
+     稻草塞实窸窣（200 粒颗粒，0.02~0.44 s）；麻绳勒紧
+     吱呀（0.10~0.52 s，基频 320->520 Hz 随拉力上升并
+     游走、43 Hz 粘滑抖动、1100~3800 Hz 带通摩擦噪声）；
+     0.50 s 布料拍实（低通 700 Hz 噪声闷拍）；木杆敲定
+     两声（0.58/0.73 s，第二声音高 x1.07 略响作确认
+     落点）。不做电子提示音。
+
+验证：ffmpeg/ffprobe 解码通过（三件均 vorbis / 44100 Hz /
+单声道，时长 0.75/1.50/0.85 s 与上一致），volumedetect
+峰值均在 0 dB 以下不削波。未在 UE 编辑器导入/试听（本机
+无 UE、无显卡），实际听感/音量平衡（尤其撕扯连播刺耳度、
+撕烂与 Toast 同事件的压场感、修好确认感）待首次 PIE +
+真机验收；不要据此声称已导入或已在真机听到。

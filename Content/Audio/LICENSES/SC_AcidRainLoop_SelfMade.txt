@@ -1,0 +1,25 @@
+SC_AcidRainLoop.ogg —— 自制程序化音频（无第三方素材、无录音采样）
+================================================================
+生成脚本：Tools/generate_acid_rain_sfx.py（python3 标准库合成 +
+ffmpeg libvorbis -q:a 5 编码，确定性种子 20270131，可复现）。
+授权：本项目自制，可随游戏自由分发，无需署名。
+
+文件：Content/Audio/Ambient/SC_AcidRainLoop.ogg
+规格：8.00 s 无缝循环、44100 Hz 单声道、RMS -19 dBFS、
+峰值 -5.8 dBFS（封顶 -3 dBFS 未触发）。Catalog 槽
+AcidRainLoop（/Game/Audio/Ambient/SC_AcidRainLoop），导入须开
+Looping、压缩质量 40（import_audio_assets.py CATALOG 表已登记）。
+
+合成构成：
+- 雨幕本体：带通噪声约 350~3600 Hz + 阵风调幅（整数周期）；
+- 雨滴敲击：约 900 个随机短爆（衰减 1.5~4 ms）；
+- 腐蚀滋滋：高频带通噪声约 4800~10500 Hz 低电平持续 +
+  约 260 个随机微爆点（衰减 0.6~1.6 ms），与普通雨的区分层；
+- 稀疏滴落：约 26 个 900~1700 Hz 正弦滴答点缀。
+无缝做法：连续噪声层等功率交叉淡化叠回头部，离散事件尾巴
+取模回绕，调幅包络取整数周期。
+
+播放口径：ULDAudioManager::SetAcidRainAmbient 驱动（GameMode
+1 s 节拍同步主角酸雨状态），酸雨开始 2 s 淡入并顶替普通雨/
+沙尘天气层、结束淡出恢复，基准音量 0.85 归环境音量组，2D
+播放不做距离裁剪，切后台暂停/回前台恢复。详见 Docs/AcidRain.md。

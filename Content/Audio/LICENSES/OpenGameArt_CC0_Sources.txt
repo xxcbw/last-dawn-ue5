@@ -1,0 +1,49 @@
+OpenGameArt CC0 audio sources used in Content/Audio (verified on each asset page, 2026-12-31)
+All items below are licensed CC0 1.0 Universal (public domain dedication):
+https://creativecommons.org/publicdomain/zero/1.0/
+Attribution is not required; authors are credited here as a courtesy.
+Files in Content/Audio are edited derivatives (trim/mix/pitch/loudness/format
+conversion) of the sources below, which CC0 permits.
+
+1. SC_WindDay.ogg / SC_WindNight.ogg (wind bed) / SC_DustStorm.ogg
+   "wind whoosh loop" by SketchMan3
+   https://opengameart.org/content/wind-whoosh-loop
+   License(s) on page: CC0. Source file: wind woosh loop.ogg
+
+2. SC_WindNight.ogg (crickets)
+   "Crickets Ambient Noise - loopable" by Wolfgang_ (attribution notice: Ted Kerr)
+   https://opengameart.org/content/crickets-ambient-noise-loopable
+   License(s) on page: CC0. Source file: crickets.mp3
+
+3. SC_Rain.ogg
+   "Rain (loopable)" by Ylmir
+   https://opengameart.org/content/rain-loopable
+   License(s) on page: CC0. Source file: 3.ogg from Rain OGG.zip
+
+4. SC_Campfire.ogg
+   "Fireplace Sound loop" by PagDev
+   https://opengameart.org/content/fireplace-sound-loop
+   License(s) on page: CC0. Source file: fire.wav
+
+5. SC_PlayerHurt.ogg
+   "Male Grunt/Yelling sounds" by HaelDB
+   https://opengameart.org/content/male-gruntyelling-sounds
+   License(s) on page: OGA-BY 3.0 and CC0 (dual-licensed; used under CC0).
+   Source file: 3grunt3.wav from yelling sounds.zip
+
+Kenney packs (Interface Sounds / Impact Sounds / RPG Audio) are CC0; their
+original License.txt files are kept alongside this file in LICENSES/.
+Pack pages: https://kenney.nl/assets/interface-sounds
+            https://kenney.nl/assets/impact-sounds
+            https://kenney.nl/assets/rpg-audio
+
+6. SC_GeneratorLoop.ogg (generator running loop)
+   "Car Sound Effects Pack (Low Quality)" by GGBotNet
+   https://opengameart.org/content/car-sound-effects-pack-low-quality
+   License(s) on page: CC0 (verified 2027-01-01).
+   Source file: Car_Engine_Loop_2.ogg from car_sound_effects_pack.zip
+   (mobile-phone engine recording, 64 kb/s). Edited derivative: mono
+   downmix, pitch x0.85, 1.1 kHz circular low-pass, subtle periodic
+   mechanical rattle, 0.9 s tail-into-head crossfade for seamless loop,
+   loudness normalized to about -20 LUFS. May be replaced same-name
+   by a better CC0 generator recording without code changes.

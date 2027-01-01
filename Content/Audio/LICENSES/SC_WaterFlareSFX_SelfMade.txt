@@ -1,0 +1,68 @@
+SC_FlareExtinguish.ogg / SC_WaterSplash.ogg / SC_WaterWade.ogg
+— 自制程序化生成（无第三方素材）
+================================================================
+
+文件与用途（Catalog 槽位 /Game/Audio/SFX/<同名>，ULDAudioManager 快捷入口）：
+  - Content/Audio/SFX/SC_FlareExtinguish.ogg  照明弹熄灭，PlayFlareExtinguish
+  - Content/Audio/SFX/SC_WaterSplash.ogg      入水/出水水花，PlayWaterSplash
+  - Content/Audio/SFX/SC_WaterWade.ogg        涉水划水，PlayWaterWade
+接线事件点：ALDFlare::OnFlareExtinguished（熄灭，燃烧循环淡出时叠播）、
+ALDWaterVolume::OnWaterSplash（入水/出水/涉水移动节流广播），
+接线细节见 Docs/WaterFlareAudio.md（本批只补资产+槽位+接口，
+调用点接线由集成批做）。
+
+来源说明：2027-01-01 熄灭/涉水音效批程序化自制，不含任何第三方
+录音/采样，无授权风险，可随项目任意使用、修改、再分发（等同 CC0
+口径对待，与 SC_FlareSFX / SC_ThrowableSFX 先例一致）。听感不满意
+可同名替换 CC0 真录音，代码与导入路径无需改动（替换时须在本目录
+补记来源+许可）。
+
+生成参数（Tools/generate_water_flare_sfx.py，python3 标准库
+math/random/wave/struct，确定性种子，可复现重跑；44100 Hz / 单声道 /
+16-bit PCM 中间 WAV，再 ffmpeg 编码 OGG）：
+  通用：编码命令 ffmpeg -i <name>.wav -c:a libvorbis -q:a 5
+  <name>.ogg（单声道 3D 空间化口径，手机预算，与现有 SFX 一致）。
+  手机喇叭友好：全部声源经一阶低通级联（两级）压到约 3.5 kHz
+  以下，噼啪/水滴爆点用低通后噪声短包络、不用原始符号脉冲，
+  避开 4 kHz 以上尖锐高频（电报音坑）；峰值不削波（见各件）。
+  重跑采样确定性一致（解码 PCM 哈希不变；OGG 容器串随机，
+  文件哈希每次不同属正常）。
+
+  1) SC_FlareExtinguish（1.50 s，种子 20270121，20406 字节）
+     嘶嘶：白噪声带通（3.2 kHz 两级低通减 500 Hz 低通分量），
+     包络 tau 0.45 s 衰减 x sputter 随机游走（30 ms 控制点
+     插值，抖动深度 0.25 随时间加深到 0.8，模拟镁粉烧尽前
+     断续），增益 1.5；低频余温底 350 Hz 两级低通、tau 0.30 s、
+     增益 0.5；余烬噼啪 46 个柔化爆点（2.6 kHz 两级低通噪声，
+     衰减 6~22 ms，前密后疏）+ 尾段 0.9~1.45 s 7 颗小余烬
+     （2.2 kHz，衰减 8~26 ms）。峰值归一 -3 dBFS，均值音量
+     约 -21.8 dB、峰值约 -2.7 dB；4 kHz 高通后均值约
+     -29.9 dB（对比开伞声 SC_FlareDeploy 同测约 -19.2 dB，
+     高频尖锐度显著更低）。代码侧音量倍率 0.7、Combat 类别
+     40 m 裁剪。
+
+  2) SC_WaterSplash（0.80 s，种子 20270122，12472 字节）
+     扑通：正弦 300 Hz 按 tau 0.05 s 降至 85 Hz、振幅 tau
+     0.10 s 衰减、增益 0.9；水花噪声团：白噪声低通截止
+     2.8 kHz 按 tau 0.16 s 落至约 700 Hz（两级），攻击
+     tau 6 ms / 衰减 tau 0.20 s，增益 2.4，叠 420 Hz 低通
+     水体底增益 0.8；水滴回落 26 个柔化爆点（2.4 kHz，
+     衰减 5~16 ms，前密后疏）。峰值归一 -3 dBFS，均值约
+     -22.0 dB、峰值约 -3.2 dB；4 kHz 高通后均值约 -37.7 dB。
+     代码侧音量浅水 0.6 / 深水 0.85、出水打折 x0.7，
+     Water 类别 20 m 裁剪。
+
+  3) SC_WaterWade（0.60 s，种子 20270123，9762 字节）
+     划水：白噪声带通（1.8 kHz 两级低通减 250 Hz 低通分量）
+     x sin^2 包络（0.30 s 处峰值、首尾归零，连播无咔哒）
+     x 2.5 Hz 涌动调幅，增益 1.6；4 颗小水滴（2.0 kHz，
+     衰减 6~14 ms，幅度小）。峰值归一 -6 dBFS（连播声
+     故意低电平），均值约 -20.2 dB、峰值约 -5.8 dB；
+     4 kHz 高通后均值约 -32.5 dB。代码侧音量浅水 0.35 /
+     深水 0.5（深水音高 0.92），Water 类别节流 200 ms、
+     并发 2、±6% 随机音高防机械连播。
+
+验证：ffmpeg 解码通过（vorbis / 44100 / mono，时长与上一致），
+volumedetect 峰值与生成口径一致，脚本重跑 PCM 确定性一致。
+未在 UE 编辑器导入/试听（本机无 UE），实际听感/音量平衡/
+手机喇叭表现待首次 PIE + 真机验收。

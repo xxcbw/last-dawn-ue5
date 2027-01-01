@@ -1,0 +1,60 @@
+SC_MolotovBurnLoop.ogg — 自制程序化生成（无第三方素材）
+================================================================
+
+文件与用途（Catalog 槽位 MolotovBurnLoop，
+/Game/Audio/Ambient/SC_MolotovBurnLoop，ULDAudioManager
+RegisterBurnLoop/UnregisterBurnLoop）：
+  - Content/Audio/Ambient/SC_MolotovBurnLoop.ogg
+    燃烧瓶火焰区持续燃烧循环，3D 定位在火焰区中心，火焰区
+    存活期间（默认约 6s）播放、熄火淡出停止；最近 2 处、
+    20m 内起播/24m 外停（迟滞）、切后台暂停，口径同发电机
+    循环（见 Source/LastDawn/Audio/README.md 第 9 条）。
+  - 放 Ambient/ 而非 SFX/：循环资产约定目录，且导入脚本表外
+    兜底对 Ambient/ 默认开 Looping、SFX/ 默认关（放 SFX 会被
+    导成不循环）；归环境音量组，与篝火/发电机同口径。
+接线事件点：ALDThrowable::IgniteBurnZone 登记，BurnTick 熄火 /
+FinishToPool 回池 / EndPlay 注销。
+
+来源说明：2027-01-01 持续燃烧循环音线程序化自制，不含任何
+第三方录音/采样，无授权风险，可随项目任意使用、修改、再分发
+（等同 CC0 口径对待，与 SC_GeigerClick / SC_ThrowableSFX
+先例一致）。听感不满意可同名替换 CC0 真录音，代码与导入
+路径无需改动（替换时须在本目录补记来源+许可）。
+
+生成参数（python3 标准库 math/random/wave/struct，确定性
+种子 20270105，可复现；22050 Hz / 单声道 / 16-bit PCM 中间
+WAV，再 ffmpeg 编码 OGG）：
+  规格取向（均衡档负载不涨）：采样率 22050（火声能量集中
+  中低频，高频 crackle 到 5.2kHz 仍在奈奎斯特内）、单声道
+  （3D 空间化口径）、4.0s 短循环；编码命令
+  ffmpeg -i SC_MolotovBurnLoop.wav -c:a libvorbis -q:a 3
+  SC_MolotovBurnLoop.ogg。落盘 23087 字节（约 22.5 KB）、
+  vorbis 约 40 kbps，解码开销低于现有 44100Hz 循环资产。
+
+  1) 火焰主体（roar bed）：均匀白噪声经一阶低通 420 Hz
+     减去 110 Hz 低通分量（去次低频轰鸣、留 110~420 Hz
+     火体）增益 2.6，叠 1500 Hz 低通减 420 Hz 低通的
+     嘶声层增益 0.55；振幅慢速游走调制
+     0.78+0.13sin(2π·0.5t+0.7)+0.09sin(2π·0.75t+2.1)
+     +0.06sin(2π·1.25t+4.0)（0.5/0.75/1.25 Hz 在 4s
+     循环内均为整数周期，调制本身无缝）。
+  2) 火星 crackle：76 个阻尼正弦碎响（1800~5200 Hz 随机、
+     tau 3~12 ms、振幅 0.012+0.10·r^2.2 偏小、时刻均匀
+     分布于生成段）。
+  3) 爆燃 pop：11 个低频闷响（260~680 Hz、tau 18~38 ms、
+     振幅 0.05~0.13）。
+  4) 无缝循环：先生成 4.6s，尾部 0.6s 段 [4.0,4.6) 线性
+     交叉淡变进头部 [0,0.6)（out[i]=x[4.0+i]·(1-w)+
+     x[i]·w，w=i/0.6s 采样数），截取 4.0s；接缝样本差
+     0.178，不大于段内最大相邻样本差 0.264，无点击声
+     量级的跳变。峰值归一 -6 dBFS（留两处同烧叠播余量），
+     RMS 约 -18.4 dB（ffmpeg volumedetect 均值 -17.9 dB、
+     峰值 -5.3 dB，与篝火 SC_Campfire 均值同档）；代码侧
+     基准音量 0.75×距离衰减，每处登记随机音高 0.94~1.06
+     防同循环叠播机械感。
+
+验证：ffmpeg/ffprobe 解码通过（vorbis / 22050 Hz / mono，
+时长 4.000s，23087 字节）。未在 UE 编辑器导入/试听（本机
+无 UE），实际听感/音量平衡/循环无缝性待首次 PIE + 真机验收；
+导入时须确认 SoundWave Looping 已开（Ambient/ 表外兜底默认
+开，集成补进 import_audio_assets.py CATALOG 表时写 True）。

@@ -1,0 +1,23 @@
+SC_GeigerClick.wav — 自制程序化生成（无第三方素材）
+====================================================
+
+文件：Content/Audio/SFX/SC_GeigerClick.wav
+用途：盖革计数器单声咔哒，Catalog 槽位 /Game/Audio/SFX/SC_GeigerClick
+      （ULDAudioManager::PlayGeigerClick，辐射区内按强度 1/2/4 声每秒触发）。
+
+来源说明：2027-01-01 检索 OpenGameArt / Kenney 未找到明确 CC0 的专用
+盖革咔哒单声（Kenney 只有通用 UI 点击，与 UI 点击声重样），故按程序化
+生成路线自制，不含任何第三方录音/采样，无授权风险，可随项目任意使用、
+修改、再分发（等同 CC0 口径对待）。
+
+生成参数（python3 标准库 wave/struct，确定性种子 20270101，可复现）：
+  - 44100 Hz / 单声道 / 16-bit PCM / 0.060 s
+  - 短促噪声脉冲：均匀白噪声，指数衰减 tau=1.2 ms，权重 0.85
+  - 阻尼共振：2800 Hz 正弦，tau=4.5 ms，权重 0.55（小扬声器感）
+  - 体感低频：1400 Hz 正弦，tau=2.5 ms，权重 0.25
+  - 尾部 5 ms 线性淡出防截断杂音；峰值归一 -3 dBFS
+    （与一次性音效峰值口径一致，ffmpeg volumedetect 实测 max -3.0 dB）
+
+验证：ffmpeg 解码通过（pcm_s16le / 44100 / mono / 0.06 s）。
+未在 UE 编辑器导入/试听（本机无 UE），听感待首次 PIE + 真机验收；
+不满意可同名替换为 CC0 真录音，代码与导入脚本无需改动。

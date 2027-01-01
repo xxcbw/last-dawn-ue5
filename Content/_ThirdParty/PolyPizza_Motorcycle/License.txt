@@ -1,0 +1,17 @@
+Cartoony Purple Motorcycle by AliceCassie
+Source: https://poly.pizza/m/j20srJUjpB
+
+License: Public Domain (CC0 1.0)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+The model page states "Public Domain (CC0)" and the page data
+records "Licence":"CC0 1.0". You can use this content for
+personal, educational, and commercial purposes, modify it and
+redistribute it, with no attribution required.
+
+Note: Poly Pizza does not bundle a license file with the model;
+this file was written by the Last Dawn project on 2027-01-01 to
+record the license as stated on the model page. The bundled
+SM_Motorcycle.glb differs from the downloaded original only in
+material colors/names (geometry unchanged); see
+SOURCE-motorcycle.md in this folder.
