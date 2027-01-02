@@ -1,4 +1,5 @@
 #include "Systems/LDBuildingComponent.h"
+#include "GameFramework/Actor.h"
 #include "Systems/LDInventoryComponent.h"
 #include "Systems/LDQuestComponent.h"
 #include "Systems/LDAchievementComponent.h"
@@ -20,6 +21,7 @@
 #include "World/LDGreenhouse.h" // 温室大棚建造行/修理委托/拆除登记
 #include "World/LDRootCellar.h" // 地窖建造行/拆除守卫/修理刷新（v35）
 #include "World/LDWeatherStation.h" // 气象站建造行/至多一座守卫/修理与档位注入（v36）
+#include "World/LDRadioTower.h" // 信号塔建造行/至多一座守卫/修理与档位注入（v50）
 #include "World/LDSolarPanel.h" // 太阳能板建造行/修理绑定/ghost 实形（v37）
 #include "World/LDBatteryBank.h" // 蓄电池组建造行/至多2座守卫/修理绑定/ghost 实形（v38）
 #include "World/LDDryingRack.h" // 晾晒架建造行/拆除守卫（v38 并入）
@@ -44,6 +46,7 @@
 #include "World/LDClayPot.h" // 陶罐容器建造行/ghost/拆除守卫（存档 v47）
 #include "World/LDSilkwormRack.h" // 蚕架建造行/ghost 实形/拆除守卫（存档 v48）
 #include "World/LDDyeVat.h" // 染坊建造行/ghost 实形/拆除守卫（存档 v49）
+#include "World/LDStill.h" // 蒸馏器建造行/ghost 实形/拆除守卫（存档 v51）
 #include "World/LDRainCollector.h" // 雨水收集器建造行/ghost 实形/拆除守卫（升级集成）
 #include "Systems/LDWeatherForecastComponent.h" // 预报档位注入目标
 #include "World/LDLivestockPen.h" // ghost 实形布局表（与围栏本体同表）
@@ -204,6 +207,16 @@ void ULDBuildingComponent::BeginPlay()
 	for (AActor* Actor : WeatherStationActors)
 	{
 		BindWeatherStation(Cast<ALDWeatherStation>(Actor));
+	}
+	// 信号塔关卡不预置（玩家自建，生成时绑）；此处扫描兜底
+	// 手工摆放座，绑完与气象站一并注入当刻档位（双完好
+	// Precise，见 Docs/RadioTower.md）
+	TArray<AActor*> RadioTowerActors;
+	UGameplayStatics::GetAllActorsOfClass(this,
+		ALDRadioTower::StaticClass(), RadioTowerActors);
+	for (AActor* Actor : RadioTowerActors)
+	{
+		BindRadioTower(Cast<ALDRadioTower>(Actor));
 	}
 	RefreshWeatherForecastTier();
 	// 关卡预置太阳能板同口径绑修理+损坏镜像（v37，一次性
@@ -1077,6 +1090,35 @@ const TMap<FName, FLDBuildPieceDef>& ULDBuildingComponent::DefaultDefs()
 			DyeVatDef->PieceClass = TSoftClassPtr<ALDBuildPiece>(
 				FSoftObjectPath(TEXT("/Script/LastDawn.LDDyeVat")));
 		}
+		// —— 信号塔（预报精确档+求救奖励加成，v50，
+		// Docs/RadioTower.md）：造价木板10+废铁10+电子元件2、
+		// 耐久260 引用本类静态表；完好开机通电耗电30W/优先级
+		// 50 并入发电机同一本账，破损/关机注销恒等；ghost 按
+		// 塔体共享布局表拼实形；营地至多一座守卫在 CanPlace/
+		// 建造面板查 CanBuildRadioTower；开关存档 RadioTowers
+		// 按 TowerId 落盘（v50，恢复守卫 >=50）；无内容物恒
+		// 可拆（见 CanDemolishPiece）。关卡不预置，玩家自建。——
+		Add(TEXT("RadioTower"), TEXT("信号塔"), ELDBuildSnapType::Prop,
+			ALDRadioTower::BuildCosts(),
+			ALDRadioTower::BuildMaxHealth);
+		if (FLDBuildPieceDef* DyeVatDef = M.Find(FName(TEXT("DyeVat"))))
+		{
+			DyeVatDef->PieceClass = TSoftClassPtr<ALDBuildPiece>(
+				FSoftObjectPath(TEXT("/Script/LastDawn.LDDyeVat")));
+		}
+		// —— 蒸馏器（发酵酿精馏烈酒，Docs/Still.md）：造价
+		// 木板6+废铁6+陶罐1、耐久220 引用本类静态表；单器
+		// 排队4批420秒/批、成品仓8；ghost 按共享布局表拼
+		// 实形；状态存档 Stills 按 StillId 落盘（v51，恢复
+		// 守卫 >=51）；在蒸/排队/成品非空拒拆。——
+		Add(TEXT("Still"), TEXT("蒸馏器"), ELDBuildSnapType::Prop,
+			ALDStill::BuildCosts(),
+			ALDStill::SuggestedMaxHealth);
+		if (FLDBuildPieceDef* StillDef = M.Find(FName(TEXT("Still"))))
+		{
+			StillDef->PieceClass = TSoftClassPtr<ALDBuildPiece>(
+				FSoftObjectPath(TEXT("/Script/LastDawn.LDStill")));
+		}
 		return M;
 	}();
 	return Defs;
@@ -1388,7 +1430,7 @@ void ULDBuildingComponent::SetPieceHealth(
 		&& (Cast<ALDSpikeTrap>(LiveActor) || Cast<ALDElectricFence>(LiveActor)
 			|| Cast<ALDAutoTurret>(LiveActor) || Cast<ALDSearchlight>(LiveActor)
 			|| Cast<ALDSolarPanel>(LiveActor) || Cast<ALDBatteryBank>(LiveActor)
-			|| Cast<ALDIrrigation>(LiveActor)
+			|| Cast<ALDIrrigation>(LiveActor) || Cast<ALDRadioTower>(LiveActor)
 			|| Cast<ALDSnareTrap>(LiveActor)
 			|| Cast<ALDWindTurbine>(LiveActor)
 			|| Cast<ALDWatchtowerBuildPiece>(LiveActor)
@@ -1429,6 +1471,10 @@ void ULDBuildingComponent::SetPieceHealth(
 		else if (ALDIrrigation* Irrigation = Cast<ALDIrrigation>(LiveActor))
 		{
 			Irrigation->SyncDurability(Clamped, Ceiling); // 同步耐久+破损停灌/修回复灌复查
+		}
+		else if (ALDRadioTower* RadioTower = Cast<ALDRadioTower>(LiveActor))
+		{
+			RadioTower->SyncDurability(Clamped, Ceiling); // 同步耐久+破损注销电力/修回注册并翻转广播
 		}
 		else if (ALDSnareTrap* SnareTrap = Cast<ALDSnareTrap>(LiveActor))
 		{
@@ -1510,6 +1556,11 @@ void ULDBuildingComponent::SetPieceHealth(
 		{
 			LiveActor->Health = Clamped;
 			DyeVat->RefreshPauseState(); // 破损暂停染色/修回即时恢复
+		}
+		else if (ALDStill* Still = Cast<ALDStill>(LiveActor))
+		{
+			LiveActor->Health = Clamped;
+			Still->RefreshPauseState(); // 破损暂停蒸馏/修回即时恢复
 		}
 		else
 		{
@@ -2126,8 +2177,11 @@ void ULDBuildingComponent::RefreshWeatherForecastTier()
 		? Owner->FindComponentByClass<ULDWeatherForecastComponent>() : nullptr;
 	if (Forecast)
 	{
+		// 双完好判定归信号塔静态口（气象站+信号塔 Precise/
+		// 只有气象站 Standard/其余 Rough，见 Docs/RadioTower.md）；
+		// 判定前惰性复查信号塔并网，无 Tick 不轮询
 		Forecast->SetForecastAccuracyTier(
-			ALDWeatherStation::ResolveCampAccuracyTier(this));
+			ALDRadioTower::ResolveCampAccuracyTier(this));
 	}
 }
 
@@ -2208,6 +2262,85 @@ void ULDBuildingComponent::HandleWeatherStationRepairRequested(
 	if (!bToastShown)
 	{
 		UE_LOG(LogTemp, Log, TEXT("[LastDawn][WeatherStation] %s"),
+			*Message.ToString());
+	}
+}
+
+void ULDBuildingComponent::BindRadioTower(ALDRadioTower* Tower)
+{
+	if (!Tower) return;
+	Tower->OnRepairRequested.AddUniqueDynamic(this,
+		&ULDBuildingComponent::HandleRadioTowerRepairRequested);
+	Tower->OnOperationalChanged.AddUniqueDynamic(this,
+		&ULDBuildingComponent::HandleRadioTowerOperationalChanged);
+}
+
+void ULDBuildingComponent::HandleRadioTowerOperationalChanged(
+	ALDRadioTower* /*Tower*/, bool /*bOperational*/)
+{
+	// 通断电/开关/修理/破损翻转即时注入；统一现查双完好
+	// 判定（Precise/Standard/Rough），改档静默重算不补 Toast
+	RefreshWeatherForecastTier();
+}
+
+void ULDBuildingComponent::HandleRadioTowerRepairRequested(
+	ALDRadioTower* Tower, AActor* /*Interactor*/)
+{
+	if (!Tower) return;
+	FGuid Id;
+	bool bRepaired = false;
+	if (FindIdForActor(Tower, Id))
+	{
+		bRepaired = RepairPiece(Id); // 自建座：内已复查电力+注入档位
+	}
+	else
+	{
+		// 手工摆放座无建造记录：按 RadioTower 构件定义同一
+		// 造价公式扣料回满（同气象站预置座口径）
+		const FLDBuildPieceDef* Def = FindDef(ALDRadioTower::BuildPieceId);
+		ULDInventoryComponent* Inv = GetInventory();
+		if (Def && Inv && Tower->Health < Tower->MaxHealth)
+		{
+			TArray<FLDItemAmount> Costs;
+			FLDBuildPieceDef CeilingDef = *Def;
+			CeilingDef.MaxHealth = FMath::Max(Def->MaxHealth, Tower->MaxHealth);
+			ComputeRepairCosts(CeilingDef, Tower->Health, Costs);
+			if (!Costs.IsEmpty() && Inv->ConsumeItems(Costs))
+			{
+				Tower->RepairTower(Tower->MaxHealth - Tower->Health);
+				bRepaired = Tower->Health >= Tower->MaxHealth;
+			}
+		}
+	}
+	if (bRepaired)
+	{
+		Tower->RefreshOperationalNow();
+		RefreshWeatherForecastTier();
+	}
+	if (ULDAudioManager* Audio = ULDAudioManager::Get(this))
+	{
+		if (bRepaired) Audio->PlayUIConfirm();
+		else Audio->PlayUIError();
+	}
+	const FText Message = FText::FromString(bRepaired
+		? TEXT("信号塔已修理，通电后恢复预报精确精度与求救奖励加成")
+		: TEXT("材料不足，信号塔未修理（加成失效）"));
+	bool bToastShown = false;
+	if (APlayerController* PC = GetWorld()
+		? GetWorld()->GetFirstPlayerController() : nullptr)
+	{
+		if (ALDHUD* HUD = Cast<ALDHUD>(PC->GetHUD()))
+		{
+			if (HUD->TouchHUD)
+			{
+				HUD->TouchHUD->ShowToast(Message);
+				bToastShown = true;
+			}
+		}
+	}
+	if (!bToastShown)
+	{
+		UE_LOG(LogTemp, Log, TEXT("[LastDawn][RadioTower] %s"),
 			*Message.ToString());
 	}
 }
@@ -2633,6 +2766,14 @@ bool ULDBuildingComponent::CanPlace(FName PieceId, const FTransform& Snapped, FS
 		OutReason = TEXT("营地已有 2 座蓄电池组（至多 2 座），先修理或拆除现有蓄电池组");
 		return false;
 	}
+	// 信号塔至多一座（自建/手工摆放、破损/关机/未通电全
+	// 计，同气象站口径）：已有座时拒绝放置
+	if (PieceId == ALDRadioTower::BuildPieceId
+		&& !ALDRadioTower::CanBuildRadioTower(this))
+	{
+		OutReason = TEXT("营地已有信号塔（至多一座），先修理或拆除现有信号塔");
+		return false;
+	}
 	const ULDInventoryComponent* Inv = GetInventory();
 	if (!Inv || !Inv->HasItems(GetEffectiveCosts(*Def))) { OutReason = TEXT("材料不足"); return false; }
 	OutReason.Reset();
@@ -2675,9 +2816,12 @@ FGuid ULDBuildingComponent::PlacePiece(FName PieceId, const FVector& Location, c
 		}
 	}
 	SyncDefenseToStory(); // CampBuiltPieces + camp_defense_level（结局量化条件）
-	// 气象站建成即注入预报档位（完好开机 Standard；生成时
-	// 无运行翻转广播，须在此主动注入，Docs/WeatherStation.md §6）
-	if (PieceId == ALDWeatherStation::BuildPieceId)
+	// 气象站/信号塔建成即注入预报档位（双完好 Precise；
+	// 生成时无运行翻转广播，须在此主动注入）；发电机建成
+	// 同样刷新——先建信号塔后建发电机时借此补并网通电
+	if (PieceId == ALDWeatherStation::BuildPieceId
+		|| PieceId == ALDRadioTower::BuildPieceId
+		|| PieceId == FName(TEXT("Generator")))
 	{
 		RefreshWeatherForecastTier();
 	}
@@ -3133,6 +3277,27 @@ bool ULDBuildingComponent::CanDemolishPiece(FGuid Id, FString& OutReason) const
 				return false;
 			}
 		}
+		// 蒸馏器非空拒绝拆除：在蒸/排队/成品仓非空拒拆，原因
+		// 直用蒸馏器 GetDemolishBlockReason
+		if (const ALDStill* Still = Cast<ALDStill>(Actor->Get()))
+		{
+			if (!Still->CanDemolish())
+			{
+				OutReason = Still->GetDemolishBlockReason();
+				return false;
+			}
+		}
+		// 信号塔拆除登记（CanDemolish 恒真、无内容物不拦截，
+		// 同气象站分支）：拆除后 EndPlay 注销 30W 电力、
+		// DemolishPiece 重新注入预报档位退回气象站单档
+		if (const ALDRadioTower* RadioTower = Cast<ALDRadioTower>(Actor->Get()))
+		{
+			if (!RadioTower->CanDemolish())
+			{
+				OutReason = TEXT("信号塔暂不可拆除");
+				return false;
+			}
+		}
 	}
 	OutReason.Reset();
 	return true;
@@ -3154,9 +3319,16 @@ bool ULDBuildingComponent::DemolishPiece(FGuid Id)
 		[&Id](const FLDPlacedBuildRecord& P) { return P.Id == Id; });
 	const bool bWasWeatherStation = DemolishRecord
 		&& DemolishRecord->PieceId == ALDWeatherStation::BuildPieceId;
+	// 信号塔/发电机拆除同样影响预报档（塔拆退回气象站单档、
+	// 发电机拆塔断电），销毁后统一重新注入（静态查询跳过
+	// 正在销毁的旧座/旧机，同帧注入即正确）
+	const bool bAffectsForecastTier = DemolishRecord
+		&& (bWasWeatherStation
+			|| DemolishRecord->PieceId == ALDRadioTower::BuildPieceId
+			|| DemolishRecord->PieceId == FName(TEXT("Generator")));
 	Pieces.RemoveAll([&Id](const FLDPlacedBuildRecord& P) { return P.Id == Id; });
 	DestroyActorFor(Id);
-	if (bWasWeatherStation)
+	if (bAffectsForecastTier)
 	{
 		RefreshWeatherForecastTier();
 	}
@@ -3179,6 +3351,11 @@ bool ULDBuildingComponent::DamagePiece(FGuid Id, float Amount)
 	const TWeakObjectPtr<ALDBuildPiece>* DamageSpawned = SpawnedActors.Find(Id);
 	ALDWeatherStation* DamagedStation = Cast<ALDWeatherStation>(
 		DamageSpawned && DamageSpawned->IsValid() ? DamageSpawned->Get() : nullptr);
+	// 信号塔承伤同理（跌破破损线注销电力停机、被打塌退回
+	// 气象站单档）；发电机被打塌则塔断电，一并刷新档位
+	ALDRadioTower* DamagedTower = Cast<ALDRadioTower>(
+		DamageSpawned && DamageSpawned->IsValid() ? DamageSpawned->Get() : nullptr);
+	const bool bDamagedGenerator = Record->PieceId == FName(TEXT("Generator"));
 	// 以有效耐久为基数（陷阱自损已扣的 Actor 耐久不被记录旧值
 	// 覆盖复活），再经写口同写记录+Actor
 	SetPieceHealth(*Record, GetEffectiveHealth(*Record) - Amount);
@@ -3197,7 +3374,11 @@ bool ULDBuildingComponent::DamagePiece(FGuid Id, float Amount)
 		// 会注入档位），下面再统一注入一次兜底无翻转情形
 		DamagedStation->RefreshOperationalNow();
 	}
-	if (DamagedStation)
+	else if (DamagedTower)
+	{
+		DamagedTower->RefreshOperationalNow(); // 破损注销电力/刷灯/翻转广播
+	}
+	if (DamagedStation || DamagedTower || bDamagedGenerator)
 	{
 		RefreshWeatherForecastTier();
 	}
@@ -3317,6 +3498,15 @@ bool ULDBuildingComponent::RepairPiece(FGuid Id)
 		Station->RefreshOperationalNow();
 		RefreshWeatherForecastTier();
 	}
+	// 信号塔修理后立即复查并重新注入档位（SetPieceHealth
+	// 的 SyncDurability 已注册电力/翻转广播，此处幂等兜底
+	// 确保双完好 Precise 不滞后，同气象站上行）
+	if (ALDRadioTower* Tower = Cast<ALDRadioTower>(
+		Spawned && Spawned->IsValid() ? Spawned->Get() : nullptr))
+	{
+		Tower->RefreshOperationalNow();
+		RefreshWeatherForecastTier();
+	}
 	// 土窑/熏肉架修理后立即复查暂停（面板修理走本路，
 	// SetPieceHealth 已 RefreshPauseState，此处幂等兜底确
 	// 保闷烧/熏制判定不滞后，口径同地窖上行）
@@ -3392,6 +3582,11 @@ bool ULDBuildingComponent::RepairPiece(FGuid Id)
 		Spawned && Spawned->IsValid() ? Spawned->Get() : nullptr))
 	{
 		DyeVat->RefreshPauseState();
+	}
+	if (ALDStill* Still = Cast<ALDStill>(
+		Spawned && Spawned->IsValid() ? Spawned->Get() : nullptr))
+	{
+		Still->RefreshPauseState();
 	}
 	ULDSaveSubsystem::MarkDirty(GetWorld());
 	return true;
@@ -3544,6 +3739,12 @@ ALDBuildPiece* ULDBuildingComponent::SpawnActorFor(const FLDPlacedBuildRecord& R
 		{
 			Irrigation->SyncDurability(Record.Health, GetDurabilityCeiling(Def));
 		}
+		else if (ALDRadioTower* RadioTower = Cast<ALDRadioTower>(Actor))
+		{
+			// 记录耐久同步并复查电力注册：破损座重生不占账面、
+			// 完好座立即并网（BeginPlay 时耐久未同步，此处纠正）
+			RadioTower->SyncDurability(Record.Health, GetDurabilityCeiling(Def));
+		}
 		else if (ALDSnareTrap* SnareTrap = Cast<ALDSnareTrap>(Actor))
 		{
 			SnareTrap->SyncDurability(Record.Health, GetDurabilityCeiling(Def));
@@ -3653,6 +3854,15 @@ ALDBuildPiece* ULDBuildingComponent::SpawnActorFor(const FLDPlacedBuildRecord& R
 		{
 			BindWeatherStation(Station);
 			Station->RefreshOperationalNow();
+		}
+		// 自建信号塔：绑交互修理+运行翻转委托（放置/读档
+		// 重生都走这里，AddUnique 去重）；记录耐久已同步，
+		// 立即复查电力注册与状态灯，档位注入在建成/读档
+		// 恢复时点统一做（同气象站上行）
+		if (ALDRadioTower* Tower = Cast<ALDRadioTower>(Actor))
+		{
+			BindRadioTower(Tower);
+			Tower->RefreshOperationalNow();
 		}
 		// 自建太阳能板：绑修理+损坏镜像并立即并网最近发电机
 		// （放置/读档重生都走这里，AddUnique 去重、防重复绑
@@ -4152,6 +4362,26 @@ void ULDBuildingComponent::ApplyGhostMesh(const FLDBuildPieceDef& Def)
 	if (GhostPieceId == FName(TEXT("DyeVat")) &&
 		GhostActor->SetPreviewParts(
 			ALDDyeVat::GetPlaceholderPartLayouts(),
+			GhostMaterial.Get()))
+	{
+		return;
+	}
+	// 蒸馏器同口径多件实形：石基座/灶膛/两层蒸馏锅/锅盖/
+	// 冷凝管/冷却桶/支架/炭料箱共享布局表拼（预览=空器，
+	// 无炉火无酒瓶堆）；失败落占位盒
+	if (GhostPieceId == FName(TEXT("Still")) &&
+		GhostActor->SetPreviewParts(
+			ALDStill::GetPlaceholderPartLayouts(),
+			GhostMaterial.Get()))
+	{
+		return;
+	}
+	// 信号塔同口径多件实形：石基座/塔架四腿/横撑/设备箱/
+	// 桅杆/天线横杆/碟形天线共享布局表拼（预览=实物形状，
+	// 无状态灯）；失败落占位盒
+	if (GhostPieceId == ALDRadioTower::BuildPieceId &&
+		GhostActor->SetPreviewParts(
+			ALDRadioTower::GetPlaceholderPartLayouts(),
 			GhostMaterial.Get()))
 	{
 		return;

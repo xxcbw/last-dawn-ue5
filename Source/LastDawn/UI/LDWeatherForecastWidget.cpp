@@ -122,9 +122,9 @@ FString AccuracyHint(ELDForecastAccuracyTier Tier)
 	case ELDForecastAccuracyTier::Rough:
 		return TEXT("预报精度：粗略（无气象站）· 在营地建造气象站可提升精度，风险区间更窄");
 	case ELDForecastAccuracyTier::Standard:
-		return TEXT("预报精度：标准（气象站已接入）· 升级气象站可进一步收窄风险区间");
+		return TEXT("预报精度：标准（气象站已接入）· 建造信号塔并通电可进一步收窄风险区间");
 	case ELDForecastAccuracyTier::Precise:
-		return TEXT("预报精度：精确（升级气象站）· 区间已接近点值，仍非全知");
+		return TEXT("预报精度：精确（气象站+信号塔）· 区间已接近点值，仍非全知");
 	}
 	return TEXT("预报精度：粗略");
 }
@@ -132,7 +132,7 @@ FString AccuracyHint(ELDForecastAccuracyTier Tier)
 void SetFontSize(UTextBlock* Label, float Size)
 {
 	if (!Label) return;
-	FSlateFontInfo Font = Label->GetFont();
+	FSlateFontInfo Font = Label->Font;
 	Font.Size = Size;
 	Label->SetFont(Font);
 }

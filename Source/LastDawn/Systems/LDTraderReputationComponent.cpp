@@ -51,8 +51,10 @@ ELDTraderReputationTier ULDTraderReputationComponent::GetTier() const
 {
 	// 档位只升不降：点数档与历史最高档取高（衰减不降档的落点）。
 	const ELDTraderReputationTier PointsTier = TierForPoints(ReputationPoints);
-	return static_cast<uint8>(PointsTier) >= static_cast<uint8>(HighestTier)
-		? PointsTier : HighestTier;
+	// 钳上限防损坏存档把 HighestTier 读成 >3 后价格表越界（2027-01-02 深查补）。
+	const uint8 ClampedHighest = FMath::Min<uint8>(static_cast<uint8>(HighestTier), 3);
+	return static_cast<uint8>(PointsTier) >= ClampedHighest
+		? PointsTier : static_cast<ELDTraderReputationTier>(ClampedHighest);
 }
 
 int32 ULDTraderReputationComponent::GetPointsToNextTier() const

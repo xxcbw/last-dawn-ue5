@@ -151,7 +151,7 @@ void ULDSideDrawerWidget::BuildEntries()
 			// 两列后条宽约 132（标准档），「制作/建造」一类长标签
 			// 允许换行两行显示，条高约 109 容得下，不截断不缩小命中区。
 			Label->SetAutoWrapText(true);
-			FSlateFontInfo Font = Label->GetFont();
+			FSlateFontInfo Font = Label->Font;
 			Font.Size = EntryLabelFontSize;
 			Label->SetFont(Font);
 			Label->SetVisibility(ESlateVisibility::HitTestInvisible);

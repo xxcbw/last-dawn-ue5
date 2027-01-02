@@ -134,13 +134,15 @@ void LDAnimalWastelandTint::Apply(UMeshComponent* MeshComp,
 		float DummyScalar = 0.f;
 		FLinearColor DummyColor;
 		const bool bHasSaturation = Parent && Parent->GetScalarParameterValue(
-			TEXT("Saturation"), DummyScalar);
+			FHashedMaterialParameterInfo(FMaterialParameterInfo(
+				FName(TEXT("Saturation")))), DummyScalar);
 		const bool bHasTint = Parent && Parent->GetVectorParameterValue(
-			TEXT("Tint"), DummyColor);
+			FHashedMaterialParameterInfo(FMaterialParameterInfo(
+				FName(TEXT("Tint")))), DummyColor);
 		// BaseColorTint 是 NPC 色调脚本预留的别名（与 Tint 同义
 		// 乘数），母材质只有别名时退化写别名，仍属路径 B
 		const bool bHasBaseColorTint = !bHasTint && Parent
-			&& Parent->GetVectorParameterValue(TEXT("BaseColorTint"), DummyColor);
+			&& Parent->GetVectorParameterValue(FHashedMaterialParameterInfo(FMaterialParameterInfo(FName(TEXT("BaseColorTint")))), DummyColor);
 		if (bHasSaturation)
 		{
 			MID->SetScalarParameterValue(TEXT("Saturation"),
@@ -1219,6 +1221,11 @@ void ALDWildlifeAnimal::UpdateVisualMotion(float DeltaSeconds)
 		PlaceholderMesh->SetRelativeRotation(FRotator(Pitch, YawLag, Roll));
 	}
 	bProceduralPoseApplied = true;
+}
+
+bool ALDWildlifeAnimal::IsAlive() const
+{
+	return State != ELDWildlifeState::Dead && Survival && Survival->IsAlive();
 }
 
 float ALDWildlifeAnimal::NowSeconds() const

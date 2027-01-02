@@ -200,7 +200,7 @@ void ALDBossCharacter::TryCastSkill()
 	Delegate.BindUObject(this, &ALDBossCharacter::ExecuteSkill, Chosen);
 	GetWorldTimerManager().SetTimer(SkillTimer, Delegate, FMath::Max(Data->SkillTelegraphSeconds, 0.05f), false);
 
-	const float Interval = Phase.SkillInterval * FMath::RandRange(0.75f, 1.25f);
+	const float Interval = Phase.SkillInterval * FMath::FRandRange(0.75f, 1.25f);
 	NextSkillTime = GetWorld()->GetTimeSeconds() + Interval;
 }
 
@@ -355,10 +355,10 @@ void ALDBossCharacter::SkillSpitBarrage()
 	for (int32 i = 0; i < Data->SpitBarrageCount; ++i)
 	{
 		// 扇形散布覆盖玩家走位空间（单发全瞄准太容易躲）
-		const float SpreadAngle = FMath::DegreesToRadians(FMath::RandRange(-14.f, 14.f));
+		const float SpreadAngle = FMath::DegreesToRadians(FMath::FRandRange(-14.f, 14.f));
 		FVector Direction = (Player->GetActorLocation() - Start).GetSafeNormal();
 		Direction = Direction.RotateAngleAxis(FMath::RadiansToDegrees(SpreadAngle), FVector::UpVector);
-		Direction.Z += FMath::RandRange(0.18f, 0.34f); // 抛物线抬升
+		Direction.Z += FMath::FRandRange(0.18f, 0.34f); // 抛物线抬升
 		Direction = Direction.GetSafeNormal();
 
 		FLDProjectileConfig Config;

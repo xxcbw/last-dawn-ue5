@@ -78,6 +78,7 @@
 #include "World/LDClayPot.h" // 陶罐容器 Interact 分发（存档 v47）
 #include "World/LDSilkwormRack.h" // 蚕架 Interact 分发（存档 v48）
 #include "World/LDDyeVat.h" // 染坊 Interact 分发（存档 v49）
+#include "World/LDStill.h" // 蒸馏器 Interact 分发（存档 v51）
 #include "UI/LDSeedPickerWidget.h" // 播种选种面板
 #include "UI/LDCandleFuelWidget.h" // 烛台加料面板
 #include "Blueprint/UserWidget.h" // CreateWidget 懒创建两面板
@@ -89,6 +90,7 @@
 #include "World/LDStorageChest.h"
 #include "World/LDRootCellar.h" // 地窖 Interact 分发（v35）
 #include "World/LDWeatherStation.h" // 气象站 Interact 分发（v36）
+#include "World/LDRadioTower.h" // 信号塔 Interact 分发（v50）
 #include "World/LDSolarPanel.h" // 太阳能板 Interact 分发（v37）
 #include "World/LDBatteryBank.h" // 蓄电池组 Interact 分发（v38）
 #include "World/LDCompostBin.h" // 堆肥箱 Interact 分发（v39）
@@ -127,28 +129,42 @@
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 #include "GameFramework/PlayerController.h"
+#include "Math/RotationMatrix.h" // FRotationMatrix（MoveForward/MoveRight 取朝向轴）
 
 namespace
 {
 // 护甲表现件色调（灰黄低饱和末世色，与掉落物/背包分类色同口径，
 // 不是白膜）：布衣套橄榄布色、皮革套亮棕褐皮革色、废铁套锈铁
-// 色、防辐射服暗黄防护服色；头/身/腿同套内微差，再乘每件明暗
-// 系数（额前板/腰带/护胫压暗一档，片体之间有层次）。
-// 皮革套（LeatherCap/LeatherJacket/LeatherPants）只按物品 Id
-// 前缀 Leather 判定且优先级最高：其防御在布衣与废铁之间，按
-// 防御推断会落进布衣档，故不走防御/辐射推断；蓝图自定义护甲
-// 即使防御落在同一区间也不误判成皮革，仍按下面旧口径归档。
+// 色、防辐射服暗黄防护服色、迷彩套灰绿迷彩色；头/身/腿同套内
+// 微差，再乘每件明暗系数（额前板/腰带/护胫压暗一档，片体之间
+// 有层次）。
+// 迷彩套（CamoCap/CamoJacket/CamoPants）只按物品 Id 前缀 Camo
+// 判定且优先级最高（Docs/CamoSet.md）：外套防御 8.5 按防御推断
+// 会落进废铁档染锈铁色、损坏音也会误走金属档，故 Camo 前缀
+// 先于皮革/废铁/防辐射判定，蓝图自定义护甲不误判成迷彩。
+// 皮革套（LeatherCap/LeatherJacket/LeatherPants 及丝绸内衬
+// LeatherSilk*）只按物品 Id 前缀 Leather 判定：其防御在布衣与
+// 废铁之间，按防御推断会落进布衣档，故不走防御/辐射推断；蓝图
+// 自定义护甲即使防御落在同一区间也不误判成皮革，仍按下面旧
+// 口径归档。
 // 未知护甲（蓝图 ArmorDefOverrides 新增）按防御点数归档：
 // >=8 按废铁套、否则按布衣套，不出现无色件；辐射防护 >=0.3 的
 // 自定义护甲按防辐射服外观（与 HazmatSuit 同剪影）。
+bool IsCamoArmorVisual(FName ItemId)
+{
+	return ItemId.ToString().StartsWith(TEXT("Camo"));
+}
+
 bool IsLeatherArmorVisual(FName ItemId)
 {
-	return ItemId.ToString().StartsWith(TEXT("Leather"));
+	return !IsCamoArmorVisual(ItemId)
+		&& ItemId.ToString().StartsWith(TEXT("Leather"));
 }
 
 bool IsScrapArmorVisual(FName ItemId, const ULDEquipmentComponent* Equipment)
 {
 	const FString Id = ItemId.ToString();
+	if (Id.StartsWith(TEXT("Camo"))) return false;
 	if (Id.StartsWith(TEXT("Leather"))) return false;
 	if (Id.StartsWith(TEXT("Scrap"))) return true;
 	if (Id.StartsWith(TEXT("Cloth"))) return false;
@@ -158,6 +174,7 @@ bool IsScrapArmorVisual(FName ItemId, const ULDEquipmentComponent* Equipment)
 
 bool IsHazmatArmorVisual(FName ItemId, const ULDEquipmentComponent* Equipment)
 {
+	if (IsCamoArmorVisual(ItemId)) return false;
 	if (IsLeatherArmorVisual(ItemId)) return false;
 	if (ItemId == FName(TEXT("HazmatSuit"))) return true;
 	FLDArmorDef Def;
@@ -170,23 +187,38 @@ bool IsHazmatArmorVisual(FName ItemId, const ULDEquipmentComponent* Equipment)
 // 2 防辐射服专属（暗黄服体色）、3 防辐射服专属暗件
 // （面罩/滤毒罐/气瓶/密封条的深灰绿，与服体拉开对比）、
 // 4 皮革套专属（帽箍/斜肩带/绑腿带，靠 Shade 压暗成深棕
-// 皮带色，与亮棕褐服体拉开对比）。
+// 皮带色，与亮棕褐服体拉开对比）、5 迷彩套专属（帽檐/胸前
+// 斑块贴片/双膝贴片，靠 Shade 压暗成深灰绿，与灰绿服体拉开
+// 对比，照皮革套每槽至少一件口径）。
 constexpr int32 ArmorPieceCommon = 0;
 constexpr int32 ArmorPieceScrapOnly = 1;
 constexpr int32 ArmorPieceHazmatOnly = 2;
 constexpr int32 ArmorPieceHazmatDark = 3;
 constexpr int32 ArmorPieceLeatherOnly = 4;
+constexpr int32 ArmorPieceCamoOnly = 5;
 // 表现件基础形：0 Cube / 1 Sphere / 2 Cylinder（引擎 BasicShapes，
 // RefreshArmorVisuals 懒加载；Sphere/Cylinder 直径高均为 100cm）。
 constexpr int32 ArmorShapeCube = 0;
 constexpr int32 ArmorShapeSphere = 1;
 constexpr int32 ArmorShapeCylinder = 2;
 
-FLinearColor ArmorVisualColor(bool bLeather, bool bScrap, bool bHazmat,
-	int32 PieceKind, int32 SlotIndex, float Shade)
+FLinearColor ArmorVisualColor(bool bCamo, bool bLeather, bool bScrap,
+	bool bHazmat, int32 PieceKind, int32 SlotIndex, float Shade)
 {
 	FLinearColor Color;
-	if (PieceKind == ArmorPieceHazmatDark)
+	if (bCamo)
+	{
+		// 迷彩：灰绿低饱和（与图标 CAMO 同色系，不做鲜绿），
+		// 比布衣橄榄更灰更冷、与皮革亮棕褐/废铁锈褐拉开色相；
+		// 头帽稍浅、身外套居中、腿裤深一档。专属件（帽檐/
+		// 胸前贴片/膝贴片）靠 Shade 0.62~0.75 压成深灰绿
+		// 斑块色。无贴图靠色差+专属件剪影认套（真迷彩纹理
+		// 待正式网格/材质导入，见 Docs/CamoSet.md）。
+		Color = (SlotIndex == 0) ? FLinearColor(0.340f, 0.380f, 0.260f)
+			: (SlotIndex == 1) ? FLinearColor(0.320f, 0.360f, 0.240f)
+			: FLinearColor(0.300f, 0.335f, 0.225f);
+	}
+	else if (PieceKind == ArmorPieceHazmatDark)
 	{
 		// 面罩/滤毒罐/气瓶：深灰绿橡胶与金属感（无贴图靠色差）
 		Color = FLinearColor(0.135f, 0.155f, 0.140f);
@@ -403,6 +435,26 @@ ALDPlayerCharacter::ALDPlayerCharacter()
 	MakeArmorPiece(TEXT("HazmatTankCap"), 1,
 		FVector(-34.f, 0.f, 70.f), FVector(14.f, 14.f, 8.f), 0.8f,
 		ArmorPieceHazmatDark, ArmorShapeCylinder);
+	// 迷彩套专属件（每槽至少一件，混搭穿也能一眼认出哪槽是
+	// 迷彩；共 +4 件，总件数 19 -> 23，照皮革套口径）：头槽
+	// 帽檐片（帽顶片前沿伸出的鸭舌，布帽/皮帽无此剪影）、
+	// 身槽胸前斑块贴片（胸前板前方斜压一块深灰绿贴布，绕 X
+	// 轴滚转成斜向，与皮革斜肩带同位不同形）、腿槽双膝贴片
+	// （大腿护片下沿横贴）。与其余板片同口径：无碰撞无阴影、
+	// 复用同一动态材质染色，无 Tick、无光源（迷彩不发光、
+	// 不接光源吸引），均衡档只多这几件基础形绘制。
+	MakeArmorPiece(TEXT("CamoCapBrim"), 0,
+		FVector(24.f, 0.f, 76.f), FVector(22.f, 36.f, 5.f), 0.68f,
+		ArmorPieceCamoOnly);
+	MakeArmorPiece(TEXT("CamoChestPatch"), 1,
+		FVector(27.f, 0.f, 44.f), FVector(4.f, 30.f, 26.f), 0.62f,
+		ArmorPieceCamoOnly, ArmorShapeCube, FRotator(0.f, 0.f, 24.f));
+	MakeArmorPiece(TEXT("CamoKneePatchL"), 2,
+		FVector(16.f, -13.f, -48.f), FVector(6.f, 20.f, 16.f), 0.70f,
+		ArmorPieceCamoOnly);
+	MakeArmorPiece(TEXT("CamoKneePatchR"), 2,
+		FVector(16.f, 13.f, -48.f), FVector(6.f, 20.f, 16.f), 0.70f,
+		ArmorPieceCamoOnly);
 
 	UCharacterMovementComponent* Move = GetCharacterMovement();
 	Move->bOrientRotationToMovement = true;
@@ -927,16 +979,38 @@ void ALDPlayerCharacter::CancelCombatStateForMount()
 void ALDPlayerCharacter::HandleEquipmentChangedForVisual(ELDArmorSlot /*Slot*/,
 	FName /*OldItemId*/, FName /*NewItemId*/)
 {
-	RefreshArmorVisuals(); // 整套重刷：件数恒 19，事件频率低，不做增量
-	// 迷彩外套隐蔽加成（Docs/DyeVat.md）：装备变更事件驱动
+	RefreshArmorVisuals(); // 整套重刷：件数恒 23，事件频率低，不做增量
+	// 迷彩套隐蔽加成（Docs/CamoSet.md）：装备变更事件驱动
 	// （穿/卸/换装/损坏自动卸/读档恢复都经 OnEquipmentChanged，
-	// 无 Tick 轮询）；Body 槽为 CamoJacket 时感知倍率 x0.85，
-	// 否则恢复 1.0。死亡卸装同样经本事件复位。
+	// 无 Tick 轮询），每次变更整套重算：帽 CamoCap x0.93、
+	// 外套 CamoJacket x0.85、裤 CamoPants x0.92 连乘，钳制
+	// 下限 0.65（整套 0.93x0.85x0.92 约 0.727，不触下限；
+	// 下限防日后加件/改数值叠成近隐身），脱下任一件即时
+	// 按剩余件重算、整套脱下恢复 1.0。死亡卸装同样经本事件
+	// 复位。写入潜行组件装备修正口（其 0.5~1.0 硬守卫更宽，
+	// 不冲突），与姿态倍率连乘后再与光源倍率连乘、感染者
+	// 侧总钳制 0.25~1.90 不变（蹲伏静止 0.35x整套 0.727
+	// 约 0.255，仍在总下限之上，见 Docs/CamoSet.md）。
 	if (Stealth && Equipment)
 	{
+		float CamoMultiplier = 1.0f;
+		if (Equipment->GetEquippedItemId(ELDArmorSlot::Head)
+			== FName(TEXT("CamoCap")))
+		{
+			CamoMultiplier *= 0.93f;
+		}
+		if (Equipment->GetEquippedItemId(ELDArmorSlot::Body)
+			== FName(TEXT("CamoJacket")))
+		{
+			CamoMultiplier *= 0.85f;
+		}
+		if (Equipment->GetEquippedItemId(ELDArmorSlot::Legs)
+			== FName(TEXT("CamoPants")))
+		{
+			CamoMultiplier *= 0.92f;
+		}
 		Stealth->SetEquipmentPerceptionMultiplier(
-			Equipment->GetEquippedItemId(ELDArmorSlot::Body)
-				== FName(TEXT("CamoJacket")) ? 0.85f : 1.0f);
+			FMath::Clamp(CamoMultiplier, 0.65f, 1.0f));
 	}
 	// 成就「护甲套」：装备变更（穿/卸/替换/损坏自动卸/读档恢复）
 	// 后报当前已装备件数，三槽集齐解锁；件数回落无操作、已解锁
@@ -970,13 +1044,18 @@ void ALDPlayerCharacter::HandleArmorBrokenForFeedback(ELDArmorSlot /*Slot*/,
 	// 损坏音：复用音频目录 CombatHit 槽（不新增槽位，免同步
 	// Audio README/导入脚本约定），降调成碎裂感与普通命中区分；
 	// 废铁套低沉金属碎裂、皮革套居中的皮革撕裂、布衣套高一点
-	// 的撕裂感、防辐射服居中的密封层破裂感。独立节流键：同一
-	// 击多件同碎只播一声；资产未导入时管理器静默不崩。
+	// 的撕裂感、防辐射服居中的密封层破裂感；迷彩套是布面缝制，
+	// 与布衣套同档（高一点的布面撕裂，不走金属档——外套防御
+	// 8.5 曾按防御推断误判废铁，Camo 前缀判定已先行排除）。
+	// 独立节流键：同一击多件同碎只播一声；资产未导入时管理
+	// 器静默不崩。
 	if (ULDAudioManager* Audio = ULDAudioManager::Get(this))
 	{
-		const bool bLeather = IsLeatherArmorVisual(ItemId);
-		const bool bHazmat = !bLeather && IsHazmatArmorVisual(ItemId, Equipment);
-		const bool bScrap = !bLeather && !bHazmat
+		const bool bCamo = IsCamoArmorVisual(ItemId);
+		const bool bLeather = !bCamo && IsLeatherArmorVisual(ItemId);
+		const bool bHazmat = !bCamo && !bLeather
+			&& IsHazmatArmorVisual(ItemId, Equipment);
+		const bool bScrap = !bCamo && !bLeather && !bHazmat
 			&& IsScrapArmorVisual(ItemId, Equipment);
 		Audio->PlayOneShotAtLocation(Audio->Catalog.CombatHit,
 			GetActorLocation(), ELDOneShotKind::Combat,
@@ -1041,21 +1120,26 @@ void ALDPlayerCharacter::RefreshArmorVisuals()
 			: NAME_None;
 		const int32 PieceKind = ArmorVisualPieceKinds.IsValidIndex(i)
 			? ArmorVisualPieceKinds[i] : ArmorPieceCommon;
-		// 皮革按 Id 前缀优先判定（见 IsLeatherArmorVisual），
-		// 不落进废铁/防辐射的防御/辐射推断。
-		const bool bLeather = !WornId.IsNone()
+		// 迷彩/皮革按 Id 前缀优先判定（见 IsCamoArmorVisual/
+		// IsLeatherArmorVisual），不落进废铁/防辐射的防御/辐射
+		// 推断（迷彩外套防御 8.5 曾误判废铁染锈铁色）。
+		const bool bCamo = !WornId.IsNone()
+			&& IsCamoArmorVisual(WornId);
+		const bool bLeather = !WornId.IsNone() && !bCamo
 			&& IsLeatherArmorVisual(WornId);
-		const bool bHazmat = SlotIndex == 1 && bHazmatWorn && !bLeather;
-		const bool bScrap = !WornId.IsNone() && !bLeather && !bHazmat
-			&& IsScrapArmorVisual(WornId, Equipment);
+		const bool bHazmat = SlotIndex == 1 && bHazmatWorn
+			&& !bCamo && !bLeather;
+		const bool bScrap = !WornId.IsNone() && !bCamo && !bLeather
+			&& !bHazmat && IsScrapArmorVisual(WornId, Equipment);
 		// 显隐：通用件随该槽穿戴、废铁专属件只随废铁套、皮革
-		// 专属件只随皮革套、防辐射服专属件只随防辐射服（卸下/
-		// 损坏自动卸下后 Body 槽为空，整套专属件随之消失）；
-		// 穿防辐射服时头罩盖住头槽表现件（数值仍生效，只藏
-		// 外观防穿模）。
+		// 专属件只随皮革套、防辐射服专属件只随防辐射服、迷彩
+		// 专属件只随迷彩套（卸下/损坏自动卸下后该槽为空，专属
+		// 件随之消失）；穿防辐射服时头罩盖住头槽表现件（数值
+		// 仍生效，只藏外观防穿模，迷彩帽同口径被头罩盖住）。
 		const bool bKindMatches =
 			PieceKind == ArmorPieceScrapOnly ? bScrap
 			: PieceKind == ArmorPieceLeatherOnly ? bLeather
+			: PieceKind == ArmorPieceCamoOnly ? bCamo
 			: (PieceKind == ArmorPieceHazmatOnly
 				|| PieceKind == ArmorPieceHazmatDark) ? bHazmat
 			: true;
@@ -1067,7 +1151,8 @@ void ALDPlayerCharacter::RefreshArmorVisuals()
 			const float Shade = ArmorVisualPieceShades.IsValidIndex(i)
 				? ArmorVisualPieceShades[i] : 1.f;
 			const FLinearColor Color = ArmorVisualColor(
-				bLeather, bScrap, bHazmat, PieceKind, SlotIndex, Shade);
+				bCamo, bLeather, bScrap, bHazmat, PieceKind,
+				SlotIndex, Shade);
 			// BasicShapeMaterial 的颜色参数名为 Color；BaseColor
 			// 一并写，母材质换成带 BaseColor 的也生效，无同名
 			// 参数时无-op（同掉落物色调口径）。
@@ -3088,6 +3173,15 @@ void ALDPlayerCharacter::Interact()
 				DyeVat->Interact(this);
 				return;
 			}
+			if (ALDStill* Still = Cast<ALDStill>(HitActor))
+			{
+				// 蒸馏器：先绑交互请求再调 Interact（处理见
+				// HandleStillInteractRequested 破损修理>取酒>
+				// 投料）；不回落采集
+				Still->OnStillInteractRequested.AddUniqueDynamic(this, &ALDPlayerCharacter::HandleStillInteractRequested);
+				Still->Interact(this);
+				return;
+			}
 			if (ALDScarecrow* Scarecrow = Cast<ALDScarecrow>(HitActor))
 			{
 				// 稻草人诱饵：先绑修理请求（AddUnique 防重复绑），
@@ -3135,6 +3229,13 @@ void ALDPlayerCharacter::Interact()
 				// 气象站：查看/修理分发见 InteractWeatherStation
 				// （口径同温室分支）；不回落采集其后采集物
 				InteractWeatherStation(Station);
+				return;
+			}
+			if (ALDRadioTower* Tower = Cast<ALDRadioTower>(HitActor))
+			{
+				// 信号塔：查看状态/修理分发见 InteractRadioTower
+				// （口径同气象站分支）；不回落采集其后采集物
+				InteractRadioTower(Tower);
 				return;
 			}
 			if (ALDSolarPanel* SolarPanel = Cast<ALDSolarPanel>(HitActor))
@@ -3544,6 +3645,7 @@ void ALDPlayerCharacter::Interact()
 	ALDDeathCache* BestDeathCache = nullptr;
 	ALDRootCellar* BestCellar = nullptr;
 	ALDWeatherStation* BestWeatherStation = nullptr;
+	ALDRadioTower* BestRadioTower = nullptr;
 	ALDSolarPanel* BestSolarPanel = nullptr;
 	ALDBatteryBank* BestBatteryBank = nullptr;
 	ALDCompostBin* BestCompostBin = nullptr;
@@ -3576,6 +3678,7 @@ void ALDPlayerCharacter::Interact()
 		ALDDeathCache* DeathCache = Cast<ALDDeathCache>(Candidate);
 		ALDRootCellar* Cellar = Cast<ALDRootCellar>(Candidate);
 		ALDWeatherStation* WeatherStation = Cast<ALDWeatherStation>(Candidate);
+		ALDRadioTower* RadioTower = Cast<ALDRadioTower>(Candidate);
 		ALDSolarPanel* SolarPanel = Cast<ALDSolarPanel>(Candidate);
 		ALDBatteryBank* BatteryBank = Cast<ALDBatteryBank>(Candidate);
 		ALDCompostBin* CompostBin = Cast<ALDCompostBin>(Candidate);
@@ -3602,7 +3705,7 @@ void ALDPlayerCharacter::Interact()
 		if ((!Npc || !Npc->IsAlive()) && (!Trader || !Trader->IsPresent())
 			&& !Dog && !Motorcycle && !Generator && !Fence && !Turret && !Searchlight
 			&& !Watchtower && !Scarecrow
-			&& !Sign && !Pen && !DeathCache && !Cellar && !WeatherStation && !SolarPanel && !BatteryBank && !CompostBin && !Irrigation && !Beehive && !CandleStand && !TanningRack && !WindTurbine && !Kiln && !Smokehouse && !SnareTrap && !LootRefresh
+			&& !Sign && !Pen && !DeathCache && !Cellar && !WeatherStation && !RadioTower && !SolarPanel && !BatteryBank && !CompostBin && !Irrigation && !Beehive && !CandleStand && !TanningRack && !WindTurbine && !Kiln && !Smokehouse && !SnareTrap && !LootRefresh
 			&& !bDistressCandidate) continue;
 		const FVector ToCandidate = Candidate->GetActorLocation() - GetActorLocation();
 		const float DistSq = ToCandidate.SizeSquared();
@@ -3640,6 +3743,7 @@ void ALDPlayerCharacter::Interact()
 		BestDeathCache = DeathCache;
 		BestCellar = Cellar;
 		BestWeatherStation = WeatherStation;
+		BestRadioTower = RadioTower;
 		BestSolarPanel = SolarPanel;
 		BestBatteryBank = BatteryBank;
 		BestCompostBin = CompostBin;
@@ -3793,6 +3897,11 @@ void ALDPlayerCharacter::Interact()
 		// 对 Pawn 通道 Block 供球形重叠扫到；遮挡检查已在
 		// 候选筛选时做过，距离最终校验在站侧 InteractRange）
 		InteractWeatherStation(BestWeatherStation);
+	}
+	else if (BestRadioTower)
+	{
+		// 近距兜底信号塔：查看状态/修理口径同射线分支
+		InteractRadioTower(BestRadioTower);
 	}
 	else if (BestSolarPanel)
 	{
@@ -6427,6 +6536,86 @@ void ALDPlayerCharacter::HandleDyeVatInteractRequested(ALDDyeVat* DyeVat, AActor
 		*DyeVat->GetStatusText().ToString()), true);
 }
 
+void ALDPlayerCharacter::HandleStillInteractRequested(ALDStill* Still, AActor* /*Interactor*/)
+{
+	if (!Still || !InventoryComp) return;
+	auto Toast = [this](const FString& Message, bool bSuccess)
+	{
+		ShowMotorcycleActionFeedback(Message, bSuccess);
+	};
+	// 单键优先级（Docs/Still.md）：破损修理 > 取酒（满包
+	// 不吞、剩余退回成品仓）> 投料（发酵酿+木炭原子扣、
+	// 失败全退）> 状态 Toast
+	if (Still->IsBroken())
+	{
+		const bool bRepaired = Building
+			&& Building->RepairActorPiece(Still, FName(TEXT("Still")));
+		if (bRepaired) Still->RefreshPauseState();
+		Toast(bRepaired
+			? TEXT("蒸馏器已修理，蒸馏恢复")
+			: TEXT("材料不足，蒸馏器未修理（破损暂停蒸馏）"), bRepaired);
+		return;
+	}
+	if (Still->GetReadyCount() > 0)
+	{
+		const int32 Capacity = InventoryComp->CapacityFor(Still->SpiritsItemId);
+		const int32 Got = Still->TakeReady(Capacity, this);
+		int32 Taken = 0;
+		if (Got > 0)
+		{
+			const int32 Leftover = InventoryComp->AddItem(Still->SpiritsItemId, Got);
+			if (Leftover > 0) Still->AddReady(Leftover);
+			Taken = Got - Leftover;
+		}
+		if (Taken <= 0)
+		{
+			Toast(TEXT("背包已满，烈酒先留在蒸馏器成品仓里"), false);
+			return;
+		}
+		SyncLegacyInventoryMirror();
+		Toast(FString::Printf(TEXT("取出烈酒 x%d（%s）"),
+			Taken, *Still->GetStatusText().ToString()), true);
+		return;
+	}
+	// 投料：先 CanLoadBatch 预检（满仓/排队满不扣料），再
+	// 原子扣发酵酿+木炭，LoadBatch 失败全额退回。
+	FString Reason;
+	if (!Still->CanLoadBatch(Reason))
+	{
+		Toast(Reason.IsEmpty() ? Still->GetStatusText().ToString() : Reason, false);
+		return;
+	}
+	const int32 BrewCost = FMath::Max(Still->BrewPerBatch, 1);
+	const int32 CharcoalCost = FMath::Max(Still->CharcoalPerBatch, 1);
+	if (InventoryComp->CountItem(Still->BrewItemId) < BrewCost
+		|| InventoryComp->CountItem(Still->CharcoalItemId) < CharcoalCost)
+	{
+		Toast(FString::Printf(
+			TEXT("投料需要发酵酿 x%d + 木炭 x%d（蒸烈酒）"),
+			BrewCost, CharcoalCost), false);
+		return;
+	}
+	const TArray<FLDItemAmount> Costs = {
+		FLDItemAmount(Still->BrewItemId, BrewCost),
+		FLDItemAmount(Still->CharcoalItemId, CharcoalCost),
+	};
+	if (!InventoryComp->ConsumeItems(Costs))
+	{
+		return; // 计数与扣除之间背包被改：不扣不投
+	}
+	if (!Still->LoadBatch(this))
+	{
+		InventoryComp->AddItem(Still->BrewItemId, BrewCost);
+		InventoryComp->AddItem(Still->CharcoalItemId, CharcoalCost);
+		SyncLegacyInventoryMirror();
+		Toast(Still->GetStatusText().ToString(), false);
+		return;
+	}
+	SyncLegacyInventoryMirror();
+	Toast(FString::Printf(TEXT("已投料蒸馏（%s）"),
+		*Still->GetStatusText().ToString()), true);
+}
+
 void ALDPlayerCharacter::HandleScarecrowRepairRequested(ALDScarecrow* Scarecrow, AActor* /*Interactor*/)
 {
 	if (!Scarecrow || !InventoryComp) return;
@@ -7588,6 +7777,34 @@ void ALDPlayerCharacter::HandleWeatherStationForecastViewRequested(
 	// 不假装开面板。摘要为空时现查全文首行兜底不显空 Toast。
 	const FText Text = Summary.IsEmpty()
 		? Station->GetForecastSummary() : Summary;
+	ShowMotorcycleActionFeedback(Text.ToString(), true);
+}
+
+void ALDPlayerCharacter::InteractRadioTower(ALDRadioTower* Tower)
+{
+	if (!Tower) return;
+	// 先绑查看请求（AddUnique 防重复绑），再走信号塔自己的
+	// Interact：未破损广播查看请求（转 Toast）、破损广播
+	// 修理请求（建造组件绑修理并 Toast 结果）。成功时不
+	// 转显塔侧反馈防双 Toast；返回 false 时反馈转 Toast+
+	// PlayUIError（同气象站口径）
+	Tower->OnStatusViewRequested.AddUniqueDynamic(this,
+		&ALDPlayerCharacter::HandleRadioTowerStatusViewRequested);
+	if (!Tower->Interact(this))
+	{
+		const FText Feedback = Tower->GetLastInteractFeedback();
+		ShowMotorcycleActionFeedback(Feedback.IsEmpty()
+			? Tower->GetInteractPrompt().ToString()
+			: Feedback.ToString(), false);
+	}
+}
+
+void ALDPlayerCharacter::HandleRadioTowerStatusViewRequested(
+	ALDRadioTower* Tower, AActor* /*Interactor*/, FText Summary)
+{
+	if (!Tower) return;
+	const FText Text = Summary.IsEmpty()
+		? Tower->GetStatusSummary() : Summary;
 	ShowMotorcycleActionFeedback(Text.ToString(), true);
 }
 

@@ -1,6 +1,7 @@
 #include "UI/LDSeedPickerWidget.h"
 #include "Audio/LDAudioManager.h"
 #include "Styling/SlateColor.h"
+#include "Styling/SlateTypes.h" // FSlateFontInfo（字号）
 #include "Systems/LDItemTypes.h"
 #include "UI/LDUICommon.h"
 #include "Blueprint/WidgetTree.h"
@@ -34,7 +35,7 @@ constexpr float TitleHeight = 60.f;
 void SetFontSize(UTextBlock* Label, float Size)
 {
 	if (!Label) return;
-	FSlateFontInfo Font = Label->GetFont();
+	FSlateFontInfo Font = Label->Font;
 	Font.Size = Size;
 	Label->SetFont(Font);
 }
@@ -241,7 +242,7 @@ void ULDSeedPickerWidget::RebuildOptionButtons()
 		const FLDSeedPickerOption& Option = CurrentOptions[i];
 		UButton* Btn = WidgetTree->ConstructWidget<UButton>(
 			UButton::StaticClass(),
-			FName(FString::Printf(TEXT("SeedOptionButton_%d"), i)));
+			FName(*FString::Printf(TEXT("SeedOptionButton_%d"), i)));
 		Btn->SetBackgroundColor(LDUIColors::ButtonNormal);
 
 		// 主行「种子名 ×数量」，DetailText 非空加第二行小字

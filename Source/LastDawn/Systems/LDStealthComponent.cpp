@@ -174,7 +174,8 @@ float ULDStealthComponent::GetPerceptionMultiplier() const
 	case ELDStealthPosture::StandingWalking:
 	default:                                 PostureMultiplier = PerceptionStandingWalking; break;
 	}
-	// 装备修正连乘（迷彩外套 0.85，setter 已钳 0.5~1.0）
+	// 装备修正连乘（迷彩套整套约 0.727、主角侧钳下限
+	// 0.65，setter 硬守卫钳 0.5~1.0，见 Docs/CamoSet.md）
 	return PostureMultiplier
 		* FMath::Clamp(EquipmentPerceptionMultiplier, 0.5f, 1.0f);
 }

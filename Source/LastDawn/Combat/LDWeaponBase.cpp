@@ -1,4 +1,5 @@
 #include "Combat/LDWeaponBase.h"
+#include "Engine/StaticMesh.h"
 #include "Audio/LDAudioManager.h"
 #include "Combat/LDWeaponModVisuals.h"
 #include "Combat/LDWeaponMeshCatalog.h"

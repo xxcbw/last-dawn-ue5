@@ -16,6 +16,7 @@
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/Image.h"
+#include "Engine/Texture2D.h" // UTexture2D（物品图标）
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
 #include "Components/ScrollBox.h"
@@ -36,7 +37,7 @@ constexpr float CellHeight = 168.f;
 void SetFontSize(UTextBlock* Label, float Size)
 {
 	if (!Label) return;
-	FSlateFontInfo Font = Label->GetFont();
+	FSlateFontInfo Font = Label->Font;
 	Font.Size = Size;
 	Label->SetFont(Font);
 }

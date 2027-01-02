@@ -10,6 +10,7 @@
 #include "Systems/LDCraftingComponent.h"
 #include "Systems/LDInventoryComponent.h"
 #include "World/LDWeatherStation.h" // 气象站至多一座面板置灰（v36）
+#include "World/LDRadioTower.h" // 信号塔至多一座面板置灰（v50）
 #include "World/LDBatteryBank.h" // 蓄电池组至多2座面板置灰（v38）
 #include "UI/LDUICommon.h"
 #include "Blueprint/WidgetTree.h"
@@ -589,8 +590,13 @@ void ULDCraftBuildWidget::RefreshBuildRows()
 		// 同文案；只在刷新本行时查一次全图（同气象站口径）
 		const bool bBatteryBlocked = BuildRowIds[i] == ALDBatteryBank::BuildPieceId
 			&& !ALDBatteryBank::CanBuildBatteryBank(this);
+		// 信号塔至多一座：同气象站置灰口径
+		const bool bRadioTowerBlocked = BuildRowIds[i] == ALDRadioTower::BuildPieceId
+			&& !ALDRadioTower::CanBuildRadioTower(this);
 		const TCHAR* State = bStationBlocked
 			? TEXT("营地已有气象站（至多一座），先修理或拆除现有气象站")
+			: bRadioTowerBlocked
+			? TEXT("营地已有信号塔（至多一座），先修理或拆除现有信号塔")
 			: bBatteryBlocked
 			? TEXT("营地已有 2 座蓄电池组（至多 2 座），先修理或拆除现有蓄电池组")
 			: bFull ? TEXT("营地构件已达上限")
@@ -600,10 +606,10 @@ void ULDCraftBuildWidget::RefreshBuildRows()
 			*Def->DisplayName.ToString(), *SnapTypeText(Def->SnapType),
 			B->GetPieceCount(), *CostsText(EffectiveCosts), State)));
 		Label->SetColorAndOpacity(FSlateColor(
-			(bMaterials && !bFull && !bStationBlocked && !bBatteryBlocked) ? LDUIColors::PaperText : LDUIColors::MutedText));
+			(bMaterials && !bFull && !bStationBlocked && !bBatteryBlocked && !bRadioTowerBlocked) ? LDUIColors::PaperText : LDUIColors::MutedText));
 		if (Btn)
 		{
-			Btn->SetBackgroundColor((bMaterials && !bFull && !bStationBlocked && !bBatteryBlocked) ? LDUIColors::ButtonNormal
+			Btn->SetBackgroundColor((bMaterials && !bFull && !bStationBlocked && !bBatteryBlocked && !bRadioTowerBlocked) ? LDUIColors::ButtonNormal
 														   : LDUIColors::ButtonDisabled);
 		}
 	}
@@ -817,6 +823,15 @@ void ULDCraftBuildWidget::HandleBuildRowClicked()
 		{
 			PlayError();
 			SetStatus(TEXT("营地已有气象站（至多一座），先修理或拆除现有气象站"), true);
+			RefreshAll();
+			return;
+		}
+		// 信号塔至多一座：置灰行点按给错误音+原因（同气象站）
+		if (PieceId == ALDRadioTower::BuildPieceId
+			&& !ALDRadioTower::CanBuildRadioTower(this))
+		{
+			PlayError();
+			SetStatus(TEXT("营地已有信号塔（至多一座），先修理或拆除现有信号塔"), true);
 			RefreshAll();
 			return;
 		}

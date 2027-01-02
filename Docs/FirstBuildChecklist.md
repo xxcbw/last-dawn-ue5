@@ -22,7 +22,7 @@
 | Secrets 名 | 一致 | workflow 只读 `GHCR_USERNAME` / `GHCR_TOKEN` 两个，GitHubActionsBuild.md 第 4 节同名同义；缺任一 workflow 直接报错停，不会静默跳过 |
 | 默认地图三处一致 | 一致 | `GameDefaultMap`/`EditorStartupMap` 均指 `/Game/Maps/L_Main.L_Main`，`DefaultGame.ini` 有 `+MapsToCook=/Game/Maps/L_Main`；`GlobalDefaultGameMode=/Script/LastDawn.LDGameMode` |
 | 画质三档口径 | 一致 | 默认均衡档约 1920×864~2218×1024 动态、阴影 2048、目标 60 帧不烫；极致档原生 2772×1280、阴影 4096、Lumen 实验、只手动进（DeviceProfiles 的 High=均衡封顶，不是极致，旗舰机自动选也不会默认极致） |
-| 工程预检 | 本次实跑通过 | `python3 Tools/Packaging/preflight_project.py`：PASS 69 / WARN 9 / FAIL 0。WARN 均为【待装配生成】（.uasset/.umap 靠 15 步生成）/【待现场处理】（正式签名、安卓图标安装）/【注意】（两个素材包无 License 文件），无 FAIL |
+| 工程预检 | 本次实跑通过 | `python3 Tools/Packaging/preflight_project.py`：PASS 69 / WARN 13 / FAIL 0。WARN 均为【待装配生成】（.uasset/.umap 靠 15 步生成）/【待现场处理】（正式签名、安卓图标安装）/【注意】（两个素材包无 License 文件），无 FAIL |
 
 ## 二、待修清单（发现不一致，只记录、本次未改其他文件）
 

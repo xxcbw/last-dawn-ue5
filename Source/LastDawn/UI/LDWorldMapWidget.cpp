@@ -31,7 +31,7 @@ constexpr float SideColumnWidth = 560.f; // 右侧八区名单+图例
 void SetFontSize(UTextBlock* Label, float Size)
 {
 	if (!Label) return;
-	FSlateFontInfo Font = Label->GetFont();
+	FSlateFontInfo Font = Label->Font;
 	Font.Size = Size;
 	Label->SetFont(Font);
 }

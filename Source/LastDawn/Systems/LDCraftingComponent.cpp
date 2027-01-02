@@ -426,6 +426,25 @@ const TMap<FName, FLDCraftRecipe>& ULDCraftingComponent::DefaultRecipes()
 		// （DyedCloth/CamoJacket 本批新增表尾、Fiber 既有）——
 		Add(TEXT("CamoJacket"), TEXT("迷彩外套"), FLDItemAmount(TEXT("CamoJacket"), 1),
 			{ FLDItemAmount(TEXT("DyedCloth"), 2), FLDItemAmount(TEXT("Fiber"), 2) }, 12.f, TEXT("Workbench"));
+
+		// —— 迷彩帽/迷彩裤（2027-01-02 迷彩套装批，追加
+		// 表尾，Docs/CamoSet.md）：迷彩布 DyedCloth（染坊
+		// 布料批产物）下游，与迷彩外套凑整套，绑工作台
+		// 裁切缝制同外套/皮革套。帽迷彩布 x1+纤维 x1
+		// 7 秒（介于布帽布料版 4 秒随身与皮帽 8 秒工作台
+		// 之间）；裤迷彩布 x2+纤维 x1 10 秒（介于布长裤
+		// 布料版 6 秒与皮裤 11 秒之间）。整套迷彩布共
+		// 1+2+2=5 块，约两批半染坊布料批。防御帽
+		// 5.5/裤 6.5、隐蔽帽 x0.93/裤 x0.92 与外套
+		// x0.85 连乘（LDEquipmentComponent/
+		// LDPlayerCharacter）。默认配方 75 -> 77 条。
+		// 材料/产物 Id 均已登记默认物品表
+		// （CamoCap/CamoPants 本批新增表尾、DyedCloth/
+		// Fiber 既有）——
+		Add(TEXT("CamoCap"), TEXT("迷彩帽"), FLDItemAmount(TEXT("CamoCap"), 1),
+			{ FLDItemAmount(TEXT("DyedCloth"), 1), FLDItemAmount(TEXT("Fiber"), 1) }, 7.f, TEXT("Workbench"));
+		Add(TEXT("CamoPants"), TEXT("迷彩裤"), FLDItemAmount(TEXT("CamoPants"), 1),
+			{ FLDItemAmount(TEXT("DyedCloth"), 2), FLDItemAmount(TEXT("Fiber"), 1) }, 10.f, TEXT("Workbench"));
 		return M;
 	}();
 	return Recipes;

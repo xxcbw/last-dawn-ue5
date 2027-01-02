@@ -1,4 +1,5 @@
 #include "Systems/LDAchievementComponent.h"
+#include "GameFramework/Actor.h"
 #include "Systems/LDSaveSubsystem.h"
 #include "Systems/LDStoryComponent.h" // 碎片进度校准读同体剧情组件
 #include "Systems/LDCampProsperityComponent.h" // 繁荣庄园：绑升级委托+读历史最高等级

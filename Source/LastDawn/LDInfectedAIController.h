@@ -52,6 +52,10 @@ private:
 	FVector HomeLocation;
 	float NextPatrolTime = 0.f;
 	FVector AttractionLocation = FVector::ZeroVector;
+	// 追击寻路节流：上次 MoveToActor 的目标点/时刻。目标移动
+	// >2m 或间隔 >=0.6s 才重发，避免 20 只怪 0.2s 一拍全量寻路。
+	FVector LastChaseDestination = FVector::ZeroVector;
+	float LastChaseMoveTime = -10.f;
 	float AttractionEndTime = -1.f;
 	void PickPatrolPoint();
 };

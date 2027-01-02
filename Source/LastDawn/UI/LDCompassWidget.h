@@ -198,8 +198,8 @@ private:
 
 	// 方位字文本池（北/东北/东/东南/南/西南/西/西北，固定
 	// 文案建一次，刷新只改位置/透明度/显隐，不 SetText）。
-	TArray<TObjectPtr<UTextBlock>> DirectionLabels;
-	TObjectPtr<UTextBlock> DistanceText;
+	UPROPERTY() TArray<TObjectPtr<UTextBlock>> DirectionLabels;
+	UPROPERTY() TObjectPtr<UTextBlock> DistanceText;
 
 	// 标记弱指针缓存（1Hz 重建，10Hz 拍只读位置/状态）。
 	TWeakObjectPtr<ALDCampfire> CachedCampfire;

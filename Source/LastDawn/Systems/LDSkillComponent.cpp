@@ -1,4 +1,5 @@
 #include "Systems/LDSkillComponent.h"
+#include "GameFramework/Actor.h"
 #include "Systems/LDBuildingComponent.h"
 #include "Systems/LDCraftingComponent.h"
 #include "Systems/LDStoryComponent.h"

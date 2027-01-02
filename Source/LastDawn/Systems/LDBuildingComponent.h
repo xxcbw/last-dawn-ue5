@@ -16,6 +16,7 @@ class ALDAutoTurret;
 class ALDSearchlight;
 class ALDGreenhouse;
 class ALDWeatherStation;
+class ALDRadioTower;
 class ALDSolarPanel;
 class ALDBatteryBank;
 class ALDIrrigation;
@@ -436,6 +437,16 @@ private:
 	UFUNCTION()
 	void HandleWeatherStationOperationalChanged(ALDWeatherStation* Station,
 		bool bOperational, ELDForecastAccuracyTier AccuracyTier);
+	// 信号塔同气象站口径：交互修理+运行翻转委托绑定（自建
+	// 座生成时绑；关卡不预置，BeginPlay 扫描兜底手工摆放）。
+	// 运行翻转（通断电/破损/修理/开关）即时重新注入预报
+	// 档位（双完好 Precise，见 Docs/RadioTower.md）。
+	void BindRadioTower(ALDRadioTower* Tower);
+	UFUNCTION()
+	void HandleRadioTowerRepairRequested(ALDRadioTower* Tower, AActor* Interactor);
+	UFUNCTION()
+	void HandleRadioTowerOperationalChanged(ALDRadioTower* Tower,
+		bool bOperational);
 	// 太阳能板同探照灯口径：交互修理+损坏镜像委托绑定（预置
 	// 块 BeginPlay 扫描、自建块生成时绑）。太阳能板无自损耐久
 	// 源：耐久镜像靠 SetPieceHealth 同写记录+Actor（经

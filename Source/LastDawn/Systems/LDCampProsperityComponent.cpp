@@ -1,4 +1,5 @@
 #include "Systems/LDCampProsperityComponent.h"
+#include "GameFramework/Actor.h"
 #include "Engine/World.h"
 #include "EngineUtils.h" // TActorIterator（低频扫描，30s 一次）
 #include "Systems/LDBuildingComponent.h"

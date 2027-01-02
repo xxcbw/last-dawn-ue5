@@ -248,7 +248,7 @@ namespace
 		Label->SetText(FText::FromString(Text));
 		Label->SetJustification(Justify);
 		Label->SetColorAndOpacity(FSlateColor(Color));
-		FSlateFontInfo Font = Label->GetFont();
+		FSlateFontInfo Font = Label->Font;
 		Font.Size = FontSize;
 		Label->SetFont(Font);
 		Label->SetAutoWrapText(true);
@@ -329,7 +329,7 @@ void ULDTouchHUDWidget::NativeConstruct()
 	RefreshClimbableBindings();
 	// Boss 血条同口径：构造时扫一次已存在的活 Boss，流式后
 	// 生成/池复用的靠补绑定时器兜底（Refresh 内确保时器在跑）。
-	RefreshBossHealthBinding();	RefreshBossHealthBinding();
+	RefreshBossHealthBinding();
 	// 辐射条/摩托驾驶钮同口径：构造时扫一次已存在的辐射区与
 	// 摩托车绑委托（BindToPlayer 再扫，流式后生成的靠补绑
 	// 定时器兜底；Refresh 内顺带确保时器在跑）。
@@ -843,7 +843,7 @@ void ULDTouchHUDWidget::EnsureChildren()
 			UTextBlock::StaticClass(), TEXT("InfectionStageText"));
 		InfectionStageText->SetJustification(ETextJustify::Left);
 		InfectionStageText->SetColorAndOpacity(FSlateColor(LDUIColors::PaperText));
-		FSlateFontInfo Font = InfectionStageText->GetFont();
+		FSlateFontInfo Font = InfectionStageText->Font;
 		Font.Size = 20.f;
 		InfectionStageText->SetFont(Font);
 		InfectionStageText->SetVisibility(ESlateVisibility::Collapsed);
@@ -857,7 +857,7 @@ void ULDTouchHUDWidget::EnsureChildren()
 			UTextBlock::StaticClass(), TEXT("RadiationStageText"));
 		RadiationStageText->SetJustification(ETextJustify::Left);
 		RadiationStageText->SetColorAndOpacity(FSlateColor(LDUIColors::PaperText));
-		FSlateFontInfo Font = RadiationStageText->GetFont();
+		FSlateFontInfo Font = RadiationStageText->Font;
 		Font.Size = 20.f;
 		RadiationStageText->SetFont(Font);
 		RadiationStageText->SetVisibility(ESlateVisibility::Collapsed);
@@ -872,7 +872,7 @@ void ULDTouchHUDWidget::EnsureChildren()
 			UTextBlock::StaticClass(), TEXT("MealBuffText"));
 		MealBuffText->SetJustification(ETextJustify::Left);
 		MealBuffText->SetColorAndOpacity(FSlateColor(LDUIColors::PaperText));
-		FSlateFontInfo Font = MealBuffText->GetFont();
+		FSlateFontInfo Font = MealBuffText->Font;
 		Font.Size = 20.f;
 		MealBuffText->SetFont(Font);
 		MealBuffText->SetVisibility(ESlateVisibility::Collapsed);
@@ -887,7 +887,7 @@ void ULDTouchHUDWidget::EnsureChildren()
 			UTextBlock::StaticClass(), TEXT("WoundText"));
 		WoundText->SetJustification(ETextJustify::Left);
 		WoundText->SetColorAndOpacity(FSlateColor(LDUIColors::RustAccent));
-		FSlateFontInfo Font = WoundText->GetFont();
+		FSlateFontInfo Font = WoundText->Font;
 		Font.Size = 20.f;
 		WoundText->SetFont(Font);
 		WoundText->SetVisibility(ESlateVisibility::Collapsed);
@@ -902,7 +902,7 @@ void ULDTouchHUDWidget::EnsureChildren()
 			UTextBlock::StaticClass(), TEXT("WetnessText"));
 		WetnessText->SetJustification(ETextJustify::Left);
 		WetnessText->SetColorAndOpacity(FSlateColor(LDUIColors::AshYellow));
-		FSlateFontInfo Font = WetnessText->GetFont();
+		FSlateFontInfo Font = WetnessText->Font;
 		Font.Size = 20.f;
 		WetnessText->SetFont(Font);
 		WetnessText->SetVisibility(ESlateVisibility::Collapsed);
@@ -917,7 +917,7 @@ void ULDTouchHUDWidget::EnsureChildren()
 			UTextBlock::StaticClass(), TEXT("AcidRainText"));
 		AcidRainText->SetJustification(ETextJustify::Left);
 		AcidRainText->SetColorAndOpacity(FSlateColor(LDUIColors::RustAccent));
-		FSlateFontInfo Font = AcidRainText->GetFont();
+		FSlateFontInfo Font = AcidRainText->Font;
 		Font.Size = 20.f;
 		AcidRainText->SetFont(Font);
 		AcidRainText->SetVisibility(ESlateVisibility::Collapsed);
@@ -934,7 +934,7 @@ void ULDTouchHUDWidget::EnsureChildren()
 		ColdSnapText->SetJustification(ETextJustify::Left);
 		ColdSnapText->SetColorAndOpacity(FSlateColor(
 			FLinearColor(0.55f, 0.65f, 0.75f, 1.f)));
-		FSlateFontInfo Font = ColdSnapText->GetFont();
+		FSlateFontInfo Font = ColdSnapText->Font;
 		Font.Size = 20.f;
 		ColdSnapText->SetFont(Font);
 		ColdSnapText->SetVisibility(ESlateVisibility::Collapsed);
@@ -949,7 +949,7 @@ void ULDTouchHUDWidget::EnsureChildren()
 			UTextBlock::StaticClass(), TEXT("CoatingText"));
 		CoatingText->SetJustification(ETextJustify::Left);
 		CoatingText->SetColorAndOpacity(FSlateColor(LDUIColors::AshYellow));
-		FSlateFontInfo Font = CoatingText->GetFont();
+		FSlateFontInfo Font = CoatingText->Font;
 		Font.Size = 20.f;
 		CoatingText->SetFont(Font);
 		CoatingText->SetVisibility(ESlateVisibility::Collapsed);
@@ -968,7 +968,7 @@ void ULDTouchHUDWidget::EnsureChildren()
 		WindFieldText->SetShadowOffset(FVector2D(1.f, 1.f));
 		WindFieldText->SetShadowColorAndOpacity(
 			FLinearColor(0.f, 0.f, 0.f, 0.65f));
-		FSlateFontInfo Font = WindFieldText->GetFont();
+		FSlateFontInfo Font = WindFieldText->Font;
 		Font.Size = 20.f;
 		WindFieldText->SetFont(Font);
 		WindFieldText->SetVisibility(ESlateVisibility::Collapsed);
@@ -987,7 +987,7 @@ void ULDTouchHUDWidget::EnsureChildren()
 		ScarecrowText->SetShadowOffset(FVector2D(1.f, 1.f));
 		ScarecrowText->SetShadowColorAndOpacity(
 			FLinearColor(0.f, 0.f, 0.f, 0.65f));
-		FSlateFontInfo Font = ScarecrowText->GetFont();
+		FSlateFontInfo Font = ScarecrowText->Font;
 		Font.Size = 20.f;
 		ScarecrowText->SetFont(Font);
 		ScarecrowText->SetVisibility(ESlateVisibility::Collapsed);
@@ -1001,7 +1001,7 @@ void ULDTouchHUDWidget::EnsureChildren()
 			UTextBlock::StaticClass(), TEXT("ForecastText"));
 		ForecastText->SetJustification(ETextJustify::Center);
 		ForecastText->SetColorAndOpacity(FSlateColor(LDUIColors::PaperText));
-		FSlateFontInfo Font = ForecastText->GetFont();
+		FSlateFontInfo Font = ForecastText->Font;
 		Font.Size = 20.f;
 		ForecastText->SetFont(Font);
 		ForecastText->SetVisibility(ESlateVisibility::Collapsed);
@@ -1028,7 +1028,7 @@ void ULDTouchHUDWidget::EnsureChildren()
 		NightRaidReportText->SetJustification(ETextJustify::Center);
 		NightRaidReportText->SetColorAndOpacity(
 			FSlateColor(LDUIColors::PaperText));
-		FSlateFontInfo Font = NightRaidReportText->GetFont();
+		FSlateFontInfo Font = NightRaidReportText->Font;
 		Font.Size = 30.f;
 		NightRaidReportText->SetFont(Font);
 		NightRaidReportText->SetVisibility(
@@ -1045,7 +1045,7 @@ void ULDTouchHUDWidget::EnsureChildren()
 			UTextBlock::StaticClass(), TEXT("CampProsperityBadgeText"));
 		CampProsperityBadgeText->SetJustification(ETextJustify::Right);
 		CampProsperityBadgeText->SetColorAndOpacity(FSlateColor(LDUIColors::AshYellow));
-		FSlateFontInfo Font = CampProsperityBadgeText->GetFont();
+		FSlateFontInfo Font = CampProsperityBadgeText->Font;
 		Font.Size = 26.f;
 		CampProsperityBadgeText->SetFont(Font);
 		CampProsperityBadgeText->SetVisibility(ESlateVisibility::Collapsed);
@@ -1059,7 +1059,7 @@ void ULDTouchHUDWidget::EnsureChildren()
 			UTextBlock::StaticClass(), TEXT("MotorcycleFuelText"));
 		MotorcycleFuelText->SetJustification(ETextJustify::Left);
 		MotorcycleFuelText->SetColorAndOpacity(FSlateColor(LDUIColors::PaperText));
-		FSlateFontInfo Font = MotorcycleFuelText->GetFont();
+		FSlateFontInfo Font = MotorcycleFuelText->Font;
 		Font.Size = 20.f;
 		MotorcycleFuelText->SetFont(Font);
 		MotorcycleFuelText->SetVisibility(ESlateVisibility::Collapsed);
@@ -1072,7 +1072,7 @@ void ULDTouchHUDWidget::EnsureChildren()
 			UTextBlock::StaticClass(), TEXT("MotorcycleHealthText"));
 		MotorcycleHealthText->SetJustification(ETextJustify::Left);
 		MotorcycleHealthText->SetColorAndOpacity(FSlateColor(LDUIColors::PaperText));
-		FSlateFontInfo Font = MotorcycleHealthText->GetFont();
+		FSlateFontInfo Font = MotorcycleHealthText->Font;
 		Font.Size = 20.f;
 		MotorcycleHealthText->SetFont(Font);
 		MotorcycleHealthText->SetVisibility(ESlateVisibility::Collapsed);
@@ -1087,7 +1087,7 @@ void ULDTouchHUDWidget::EnsureChildren()
 			UTextBlock::StaticClass(), TEXT("WeaponDurabilityText"));
 		WeaponDurabilityText->SetJustification(ETextJustify::Left);
 		WeaponDurabilityText->SetColorAndOpacity(FSlateColor(LDUIColors::PaperText));
-		FSlateFontInfo Font = WeaponDurabilityText->GetFont();
+		FSlateFontInfo Font = WeaponDurabilityText->Font;
 		Font.Size = 20.f;
 		WeaponDurabilityText->SetFont(Font);
 		WeaponDurabilityText->SetVisibility(ESlateVisibility::Collapsed);
@@ -1102,7 +1102,7 @@ void ULDTouchHUDWidget::EnsureChildren()
 			UTextBlock::StaticClass(), TEXT("GeneratorFuelText"));
 		GeneratorFuelText->SetJustification(ETextJustify::Left);
 		GeneratorFuelText->SetColorAndOpacity(FSlateColor(LDUIColors::PaperText));
-		FSlateFontInfo Font = GeneratorFuelText->GetFont();
+		FSlateFontInfo Font = GeneratorFuelText->Font;
 		Font.Size = 20.f;
 		GeneratorFuelText->SetFont(Font);
 		GeneratorFuelText->SetVisibility(ESlateVisibility::Collapsed);
@@ -1115,7 +1115,7 @@ void ULDTouchHUDWidget::EnsureChildren()
 			UTextBlock::StaticClass(), TEXT("GeneratorLoadText"));
 		GeneratorLoadText->SetJustification(ETextJustify::Left);
 		GeneratorLoadText->SetColorAndOpacity(FSlateColor(LDUIColors::PaperText));
-		FSlateFontInfo Font = GeneratorLoadText->GetFont();
+		FSlateFontInfo Font = GeneratorLoadText->Font;
 		Font.Size = 20.f;
 		GeneratorLoadText->SetFont(Font);
 		GeneratorLoadText->SetVisibility(ESlateVisibility::Collapsed);
@@ -2782,7 +2782,7 @@ int32 ULDTouchHUDWidget::RefreshRadiationZoneBindings()
 		{
 			Zone->OnRadiationChanged.AddUniqueDynamic(
 				this, &ULDTouchHUDWidget::HandleRadiationChanged);
-			Zone->OnStageChanged.AddUniqueDynamic(
+			Zone->OnRadiationStageChanged.AddUniqueDynamic(
 				this, &ULDTouchHUDWidget::HandleRadiationStageChanged);
 			BoundRadiationValueZone = Zone;
 			RefreshRadiationBarInternal(true);
@@ -2798,7 +2798,7 @@ void ULDTouchHUDWidget::UnbindRadiationZones()
 	{
 		Zone->OnRadiationChanged.RemoveDynamic(
 			this, &ULDTouchHUDWidget::HandleRadiationChanged);
-		Zone->OnStageChanged.RemoveDynamic(
+		Zone->OnRadiationStageChanged.RemoveDynamic(
 			this, &ULDTouchHUDWidget::HandleRadiationStageChanged);
 	}
 	BoundRadiationValueZone.Reset();
@@ -2884,9 +2884,10 @@ void ULDTouchHUDWidget::HandleRadiationStageChanged(
 }
 
 void ULDTouchHUDWidget::HandleRadiationZoneEntered(
-	ALDRadiationZone* /*Zone*/, AActor* PlayerActor)
+	AActor* /*ZoneActor*/, int32 /*IntensityLevel*/)
 {
-	if (PlayerActor != Player.Get()) return;
+	// 委托由区在玩家进区时广播（第一参为区 Actor、第二参为
+	// 强度等级），广播本身即玩家进区事件，无需再判玩家。
 	UWorld* World = GetWorld();
 	const double Now = World ? World->GetTimeSeconds() : 0.0;
 	if (LastRadiationToastTime >= 0.0
@@ -4467,11 +4468,11 @@ void ULDTouchHUDWidget::HandleForecastRadioLog(FText LogLine)
 	// 过滤（Docs WeatherForecast §9.4）：全文只在黎明边界
 	// 入电台日志，黄昏边界只走 Toast，防每日 2 条多行全文
 	// 挤占 30 行日志上限。查不到昼夜时不丢行、照常入。
-	if (const ALDDayNightCycle* DayNight = Cast<ALDDayNightCycle>(
+	if (const ALDDayNightCycle* DayNightActor = Cast<ALDDayNightCycle>(
 		UGameplayStatics::GetActorOfClass(this, ALDDayNightCycle::StaticClass())))
 	{
-		const float MidHour = (DayNight->DawnHour + DayNight->DuskHour) * 0.5f;
-		if (DayNight->TimeOfDay >= MidHour)
+		const float MidHour = (DayNightActor->DawnHour + DayNightActor->DuskHour) * 0.5f;
+		if (DayNightActor->TimeOfDay >= MidHour)
 		{
 			return; // 黄昏边界：不入电台
 		}
@@ -5501,7 +5502,7 @@ void ULDTouchHUDWidget::RefreshWatchtowerGarrisonPanel()
 			RowText += TEXT(" · 点选指派驻守");
 		}
 		UButton* Row = MakeWatchtowerPanelButton(WidgetTree,
-			FName(FString::Printf(TEXT("BtnWatchtowerGarrisonNpc_%d"),
+			FName(*FString::Printf(TEXT("BtnWatchtowerGarrisonNpc_%d"),
 				WatchtowerGarrisonRowButtons.Num())), RowText);
 		if (Npc == Assigned)
 		{
@@ -6995,6 +6996,9 @@ void ULDTouchHUDWidget::HandleButtonPressed(ELDCombatAction Action)
 	case ELDCombatAction::Brake:
 		// 油门/刹车按下本身不设输入：NativeTick 逐帧读
 		// IsHeld() 喂 SetDriveInput，松开自动归零。
+		break;
+	default:
+		// Crouch/Climb/SwitchWeapon 走各自单独 handler，此处无动作。
 		break;
 	}
 }

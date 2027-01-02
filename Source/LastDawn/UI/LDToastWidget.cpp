@@ -21,7 +21,7 @@ namespace
 	void ApplyFontSize(UTextBlock* Text, float Size)
 	{
 		if (!Text || Size <= 0.f) return;
-		FSlateFontInfo Font = Text->GetFont();
+		FSlateFontInfo Font = Text->Font;
 		Font.Size = Size;
 		Text->SetFont(Font);
 	}

@@ -43,6 +43,13 @@ ELDMealBuffKind ULDMealBuffComponent::MealKindForItem(FName ItemId, float& OutDu
 		OutDurationSeconds = FermentedBrewDurationSeconds;
 		return ELDMealBuffKind::Bracing;
 	}
+	// 烈酒（Docs/Still.md）：蒸馏器精馏产出，烈酒暖身
+	// 体力恢复 x1.8、300 秒并回暖体温（照壮行口径）
+	if (ItemId == TEXT("Spirits"))
+	{
+		OutDurationSeconds = SpiritsDurationSeconds;
+		return ELDMealBuffKind::Fiery;
+	}
 	// 奶酪炖肉（Docs/CheeseRecipes.md）：复用饱腹种类与营地
 	// 炖肉同数值（衰减 x0.5、300 秒），同种连吃只刷新到满
 	// 时长不叠乘——奶酪的加工链贵在即时饱食与材料取舍，
@@ -64,6 +71,7 @@ float ULDMealBuffComponent::DefaultDurationForKind(ELDMealBuffKind Kind) const
 	case ELDMealBuffKind::Satiating:    return HeartyStewDurationSeconds;
 	case ELDMealBuffKind::Invigorating: return FishSoupDurationSeconds;
 	case ELDMealBuffKind::Bracing:      return FermentedBrewDurationSeconds;
+	case ELDMealBuffKind::Fiery:        return SpiritsDurationSeconds;
 	default:                            return 0.f;
 	}
 }
@@ -161,6 +169,7 @@ FText ULDMealBuffComponent::GetBuffDisplayName(ELDMealBuffKind Kind)
 	case ELDMealBuffKind::Satiating:    return FText::FromString(TEXT("饱腹"));
 	case ELDMealBuffKind::Invigorating: return FText::FromString(TEXT("振奋"));
 	case ELDMealBuffKind::Bracing:      return FText::FromString(TEXT("壮行"));
+	case ELDMealBuffKind::Fiery:        return FText::FromString(TEXT("烈酒暖身"));
 	default:                            return FText::GetEmpty();
 	}
 }
@@ -175,6 +184,7 @@ FText ULDMealBuffComponent::GetMealDisplayName(ELDMealBuffKind Kind)
 	case ELDMealBuffKind::Satiating:    return FText::FromString(TEXT("炖肉"));
 	case ELDMealBuffKind::Invigorating: return FText::FromString(TEXT("鱼汤"));
 	case ELDMealBuffKind::Bracing:      return FText::FromString(TEXT("营地发酵酿"));
+	case ELDMealBuffKind::Fiery:        return FText::FromString(TEXT("烈酒"));
 	default:                            return FText::GetEmpty();
 	}
 }
@@ -213,7 +223,8 @@ void ULDMealBuffComponent::BuffTimerTick()
 		FLDActiveMealBuff& Buff = ActiveBuffs[i];
 		// 暖胃：每拍升体温，舒适上限封顶（与篝火升温同口径，
 		// 茶只抗寒不把人暖到过热）
-		if (Buff.Kind == ELDMealBuffKind::Warming && Survival
+		if ((Buff.Kind == ELDMealBuffKind::Warming
+				|| Buff.Kind == ELDMealBuffKind::Fiery) && Survival
 			&& Survival->BodyTemperature < Survival->ComfortHighTemperature)
 		{
 			Survival->AddBodyTemperature(WarmingPerSecond * BuffTickInterval);

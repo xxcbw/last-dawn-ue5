@@ -51,7 +51,7 @@ namespace
 	void ApplyFontSize(UTextBlock* Text, float Size)
 	{
 		if (!Text || Size <= 0.f) return;
-		FSlateFontInfo Font = Text->GetFont();
+		FSlateFontInfo Font = Text->Font;
 		Font.Size = Size;
 		Text->SetFont(Font);
 	}
@@ -460,7 +460,7 @@ int32 ULDCompassWidget::NativePaint(const FPaintArgs& Args,
 
 	// 底边锈线（条的下边界，与天数文本分隔）。
 	{
-		const TArray<FVector2D> BottomLine = {
+		const TArray<FVector2f> BottomLine = {
 			FVector2D(0.f, Size.Y - 1.f), FVector2D(Size.X, Size.Y - 1.f) };
 		FSlateDrawElement::MakeLines(OutDrawElements, MaxLayer + 1,
 			PaintGeometry, BottomLine, ESlateDrawEffect::None,
@@ -484,7 +484,7 @@ int32 ULDCompassWidget::NativePaint(const FPaintArgs& Args,
 		// 近条端淡出，与方位字同口径不硬切。
 		TickColor.A *= FMath::Clamp(
 			(HalfSpan - FMath::Abs(Offset)) / 10.f, 0.f, 1.f);
-		const TArray<FVector2D> Tick = {
+		const TArray<FVector2f> Tick = {
 			FVector2D(X, BottomY - TickHeight), FVector2D(X, BottomY) };
 		FSlateDrawElement::MakeLines(OutDrawElements, MaxLayer + 1,
 			PaintGeometry, Tick, ESlateDrawEffect::None,
@@ -497,7 +497,7 @@ int32 ULDCompassWidget::NativePaint(const FPaintArgs& Args,
 		const float X = CenterX + Dot.OffsetDegrees * PixelsPerDegree;
 		const FVector2D DotCenter(X, BottomY - 5.f);
 		const float Half = 4.5f;
-		const TArray<FVector2D> Diamond = {
+		const TArray<FVector2f> Diamond = {
 			DotCenter + FVector2D(0.f, -Half), DotCenter + FVector2D(Half, 0.f),
 			DotCenter + FVector2D(0.f, Half), DotCenter + FVector2D(-Half, 0.f),
 			DotCenter + FVector2D(0.f, -Half)
@@ -520,7 +520,7 @@ int32 ULDCompassWidget::NativePaint(const FPaintArgs& Args,
 		FLinearColor MarkerColor = bCachedCampfireLit
 			? LDUIColors::RustAccent : LDUIColors::MutedText;
 		if (bClamped) MarkerColor.A *= 0.55f;
-		const TArray<FVector2D> Triangle = {
+		const TArray<FVector2f> Triangle = {
 			FVector2D(X - 8.f, BottomY - 16.f),
 			FVector2D(X + 8.f, BottomY - 16.f),
 			FVector2D(X, BottomY - 4.f),
@@ -545,7 +545,7 @@ int32 ULDCompassWidget::NativePaint(const FPaintArgs& Args,
 		if (bClamped) MarkerColor.A *= 0.55f;
 		const FVector2D DotCenter(X, BottomY - 7.f);
 		const float Half = 6.5f;
-		const TArray<FVector2D> Diamond = {
+		const TArray<FVector2f> Diamond = {
 			DotCenter + FVector2D(0.f, -Half), DotCenter + FVector2D(Half, 0.f),
 			DotCenter + FVector2D(0.f, Half), DotCenter + FVector2D(-Half, 0.f),
 			DotCenter + FVector2D(0.f, -Half)
@@ -558,7 +558,7 @@ int32 ULDCompassWidget::NativePaint(const FPaintArgs& Args,
 	// 当前朝向准星：条底中央锈橙正三角（与篝火倒三角方向
 	// 相反不混淆），恒在正中指示「正前方」。
 	{
-		const TArray<FVector2D> Caret = {
+		const TArray<FVector2f> Caret = {
 			FVector2D(CenterX, BottomY - 14.f),
 			FVector2D(CenterX + 7.f, BottomY),
 			FVector2D(CenterX - 7.f, BottomY),

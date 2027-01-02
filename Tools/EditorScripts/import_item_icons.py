@@ -21,7 +21,7 @@ LDItems::ResolveIcon 自动取到、零逐行接线。
     UnrealEditor-Cmd.exe LastDawn.uproject -run=pythonscript ^
         -script="Tools/EditorScripts/import_item_icons.py"
 
-完整性（整批口径）：CATALOG 107 件任一 PNG 缺失即整批报错中止、不导入
+完整性（整批口径）：CATALOG 110 件任一 PNG 缺失即整批报错中止、不导入
 任何一件（避免背包里一半格子有图标一半色块还查不出原因）；先跑
 Tools/generate_item_icons.py 补齐再导入。
 
@@ -111,6 +111,8 @@ CATALOG = [
     "MulberryLeaf",
     "LeatherSilkCap", "LeatherSilkJacket", "LeatherSilkPants",
     "DyedCloth", "DyedSilk", "CamoJacket",
+    "CamoCap", "CamoPants",
+    "Spirits",
 ]
 
 

@@ -208,9 +208,9 @@ public:
 		meta = (ClampMin = "0.0"))
 	float LandingHeightOffset = 120.f;
 
-	// 可注入守卫（见 FLDFastTravelGuard 注释；BindDynamic 绑定，
-	// 蓝图子类可在 Class Defaults 里接事件图）
-	UPROPERTY(BlueprintAssignable, Category = "FastTravel")
+	// 可注入守卫（见 FLDFastTravelGuard 注释；BindDynamic 绑定。
+	// 单播动态委托不能用 BlueprintAssignable，UHT 只许 multicast）
+	UPROPERTY(Category = "FastTravel")
 	FLDFastTravelGuard TravelGuard;
 	// 守卫拒绝时的 Toast 短句（集成层绑守卫时可改成贴合原因的文案）
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "FastTravel")

@@ -77,7 +77,7 @@ namespace
 	}
 
 	// 以 Center 为心、Half 为半边长的菱形/方框闭合线圈。
-	TArray<FVector2D> DiamondPoints(const FVector2D& Center, float Half)
+	TArray<FVector2f> DiamondPoints(const FVector2D& Center, float Half)
 	{
 		return {
 			Center + FVector2D(0.f, -Half), Center + FVector2D(Half, 0.f),
@@ -85,7 +85,7 @@ namespace
 			Center + FVector2D(0.f, -Half)
 		};
 	}
-	TArray<FVector2D> SquarePoints(const FVector2D& Center, float Half)
+	TArray<FVector2f> SquarePoints(const FVector2D& Center, float Half)
 	{
 		return {
 			Center + FVector2D(-Half, -Half), Center + FVector2D(Half, -Half),
@@ -545,7 +545,7 @@ int32 ULDMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& All
 					{
 						continue;
 					}
-					const TArray<FVector2D> Fill = { WestMid, EastMid };
+					const TArray<FVector2f> Fill = { WestMid, EastMid };
 					FSlateDrawElement::MakeLines(OutDrawElements, MaxLayer + 1,
 						AllottedGeometry.ToPaintGeometry(), Fill,
 						ESlateDrawEffect::None,
@@ -558,7 +558,7 @@ int32 ULDMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& All
 	}
 
 	// 脏污锈边圆框（占位；正式版换烘焙地图贴图+边框图）
-	TArray<FVector2D> Circle;
+	TArray<FVector2f> Circle;
 	const int32 Segments = 48;
 	Circle.Reserve(Segments + 1);
 	for (int32 i = 0; i <= Segments; ++i)
@@ -575,7 +575,7 @@ int32 ULDMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& All
 		? -CachedYaw : 0.f;
 	const float NorthRad = FMath::DegreesToRadians(NorthAngleDeg - 90.f);
 	const FVector2D NorthPos = Center + FVector2D(FMath::Cos(NorthRad), FMath::Sin(NorthRad)) * (Radius - 14.f);
-	TArray<FVector2D> NorthTick = {
+	TArray<FVector2f> NorthTick = {
 		NorthPos + FVector2D(0.f, -8.f), NorthPos + FVector2D(6.f, 6.f),
 		NorthPos + FVector2D(-6.f, 6.f), NorthPos + FVector2D(0.f, -8.f)
 	};
@@ -630,7 +630,7 @@ int32 ULDMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& All
 		{
 			// 已解锁路牌：赭黄路牌形（上横板+下立杆，形状与
 			// 菱形/方框都不同，不只靠颜色区分）。
-			const TArray<FVector2D> Board = {
+			const TArray<FVector2f> Board = {
 				Pos + FVector2D(-Half, -Half),
 				Pos + FVector2D(Half, -Half),
 				Pos + FVector2D(Half, -Half * 0.15f),
@@ -640,7 +640,7 @@ int32 ULDMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& All
 			FSlateDrawElement::MakeLines(OutDrawElements, MaxLayer + 2,
 				AllottedGeometry.ToPaintGeometry(), Board,
 				ESlateDrawEffect::None, FastTravelSignColor, true, 2.5f);
-			const TArray<FVector2D> Post = {
+			const TArray<FVector2f> Post = {
 				Pos + FVector2D(0.f, -Half * 0.15f),
 				Pos + FVector2D(0.f, Half)
 			};
@@ -655,7 +655,7 @@ int32 ULDMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& All
 			// 损坏死灰（bFell 优先，停用塔不误报警报色）。
 			const FLinearColor Color = Marker.bFell ? WatchtowerDeadColor
 				: (Marker.bActive ? WatchtowerAlertColor : WatchtowerCalmColor);
-			const TArray<FVector2D> Roof = {
+			const TArray<FVector2f> Roof = {
 				Pos + FVector2D(-Half, -Half * 0.35f),
 				Pos + FVector2D(0.f, -Half),
 				Pos + FVector2D(Half, -Half * 0.35f)
@@ -663,18 +663,18 @@ int32 ULDMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& All
 			FSlateDrawElement::MakeLines(OutDrawElements, MaxLayer + 2,
 				AllottedGeometry.ToPaintGeometry(), Roof,
 				ESlateDrawEffect::None, Color, true, 2.5f);
-			const TArray<FVector2D> Platform = {
+			const TArray<FVector2f> Platform = {
 				Pos + FVector2D(-Half * 0.8f, -Half * 0.1f),
 				Pos + FVector2D(Half * 0.8f, -Half * 0.1f)
 			};
 			FSlateDrawElement::MakeLines(OutDrawElements, MaxLayer + 2,
 				AllottedGeometry.ToPaintGeometry(), Platform,
 				ESlateDrawEffect::None, Color, true, 2.5f);
-			const TArray<FVector2D> LegL = {
+			const TArray<FVector2f> LegL = {
 				Pos + FVector2D(-Half * 0.55f, -Half * 0.1f),
 				Pos + FVector2D(-Half * 0.8f, Half)
 			};
-			const TArray<FVector2D> LegR = {
+			const TArray<FVector2f> LegR = {
 				Pos + FVector2D(Half * 0.55f, -Half * 0.1f),
 				Pos + FVector2D(Half * 0.8f, Half)
 			};
@@ -693,9 +693,9 @@ int32 ULDMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& All
 				AllottedGeometry.ToPaintGeometry(), DiamondPoints(Pos, Half),
 				ESlateDrawEffect::None, WatchtowerAlertColor, true, 3.f);
 			const float In = Half * 0.5f;
-			const TArray<FVector2D> CrossA = {
+			const TArray<FVector2f> CrossA = {
 				Pos + FVector2D(-In, -In), Pos + FVector2D(In, In) };
-			const TArray<FVector2D> CrossB = {
+			const TArray<FVector2f> CrossB = {
 				Pos + FVector2D(In, -In), Pos + FVector2D(-In, In) };
 			FSlateDrawElement::MakeLines(OutDrawElements, MaxLayer + 2,
 				AllottedGeometry.ToPaintGeometry(), CrossA,
@@ -715,7 +715,7 @@ int32 ULDMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& All
 			FSlateDrawElement::MakeLines(OutDrawElements, MaxLayer + 2,
 				AllottedGeometry.ToPaintGeometry(), SquarePoints(Pos, BoxHalf),
 				ESlateDrawEffect::None, Color, true, 2.5f);
-			const TArray<FVector2D> Lid = {
+			const TArray<FVector2f> Lid = {
 				Pos + FVector2D(-BoxHalf, -BoxHalf * 0.35f),
 				Pos + FVector2D(BoxHalf, -BoxHalf * 0.35f)
 			};
@@ -774,13 +774,13 @@ int32 ULDMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& All
 			const FVector2D Perp(-Dir.Y, Dir.X);
 			const FVector2D Tip = Pos + Dir * (Half * 1.35f);
 			const FVector2D Tail = Pos - Dir * (Half * 0.9f);
-			const TArray<FVector2D> Shaft = { Tail, Tip };
+			const TArray<FVector2f> Shaft = { Tail, Tip };
 			FSlateDrawElement::MakeLines(OutDrawElements, MaxLayer + 2,
 				AllottedGeometry.ToPaintGeometry(), Shaft,
 				ESlateDrawEffect::None, HordeMigrationColor, true, 3.f);
-			const TArray<FVector2D> HeadA = {
+			const TArray<FVector2f> HeadA = {
 				Tip, Tip - Dir * (Half * 0.75f) + Perp * (Half * 0.5f) };
-			const TArray<FVector2D> HeadB = {
+			const TArray<FVector2f> HeadB = {
 				Tip, Tip - Dir * (Half * 0.75f) - Perp * (Half * 0.5f) };
 			FSlateDrawElement::MakeLines(OutDrawElements, MaxLayer + 2,
 				AllottedGeometry.ToPaintGeometry(), HeadA,
@@ -828,13 +828,13 @@ int32 ULDMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& All
 				DiamondPoints(Pos + FVector2D(0.f, -Half * 0.62f),
 					Half * 0.34f),
 				ESlateDrawEffect::None, Color, true, 2.5f);
-			const TArray<FVector2D> Arms = {
+			const TArray<FVector2f> Arms = {
 				Pos + FVector2D(-Half * 0.85f, -Half * 0.1f),
 				Pos + FVector2D(Half * 0.85f, -Half * 0.1f) };
 			FSlateDrawElement::MakeLines(OutDrawElements, MaxLayer + 2,
 				AllottedGeometry.ToPaintGeometry(), Arms,
 				ESlateDrawEffect::None, Color, true, 2.5f);
-			const TArray<FVector2D> Pole = {
+			const TArray<FVector2f> Pole = {
 				Pos + FVector2D(0.f, -Half * 0.28f),
 				Pos + FVector2D(0.f, Half * 0.75f) };
 			FSlateDrawElement::MakeLines(OutDrawElements, MaxLayer + 2,
@@ -843,9 +843,9 @@ int32 ULDMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& All
 			if (bBroken)
 			{
 				const float In = Half * 0.55f;
-				const TArray<FVector2D> CrossA = {
+				const TArray<FVector2f> CrossA = {
 					Pos + FVector2D(-In, -In), Pos + FVector2D(In, In) };
-				const TArray<FVector2D> CrossB = {
+				const TArray<FVector2f> CrossB = {
 					Pos + FVector2D(In, -In), Pos + FVector2D(-In, In) };
 				FSlateDrawElement::MakeLines(OutDrawElements, MaxLayer + 2,
 					AllottedGeometry.ToPaintGeometry(), CrossA,
@@ -861,7 +861,7 @@ int32 ULDMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& All
 			for (int32 Seg = 0; Seg < LitSegments; ++Seg)
 			{
 				const float SegX = Pos.X + (Seg - 1) * Half * 0.62f;
-				const TArray<FVector2D> Tick = {
+				const TArray<FVector2f> Tick = {
 					FVector2D(SegX - Half * 0.24f, Pos.Y + Half * 1.05f),
 					FVector2D(SegX + Half * 0.24f, Pos.Y + Half * 1.05f) };
 				FSlateDrawElement::MakeLines(OutDrawElements, MaxLayer + 2,
@@ -879,7 +879,7 @@ int32 ULDMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& All
 			if (Marker.bActive)
 			{
 				// 已清剿：勾。未清剿：叉（形状区分，不只靠颜色）。
-				const TArray<FVector2D> Check = {
+				const TArray<FVector2f> Check = {
 					Pos + FVector2D(-Half * 0.55f, 0.f),
 					Pos + FVector2D(-Half * 0.15f, Half * 0.5f),
 					Pos + FVector2D(Half * 0.6f, -Half * 0.5f)
@@ -891,9 +891,9 @@ int32 ULDMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& All
 			else
 			{
 				const float In = Half * 0.55f;
-				const TArray<FVector2D> CrossA = {
+				const TArray<FVector2f> CrossA = {
 					Pos + FVector2D(-In, -In), Pos + FVector2D(In, In) };
-				const TArray<FVector2D> CrossB = {
+				const TArray<FVector2f> CrossB = {
 					Pos + FVector2D(In, -In), Pos + FVector2D(-In, In) };
 				FSlateDrawElement::MakeLines(OutDrawElements, MaxLayer + 2,
 					AllottedGeometry.ToPaintGeometry(), CrossA,
@@ -925,7 +925,7 @@ int32 ULDMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& All
 	const float ArrowRad = FMath::DegreesToRadians(ArrowDeg);
 	const FVector2D Fwd(FMath::Cos(ArrowRad), FMath::Sin(ArrowRad));
 	const FVector2D Right(-Fwd.Y, Fwd.X);
-	TArray<FVector2D> Arrow = {
+	TArray<FVector2f> Arrow = {
 		PlayerPos + Fwd * 16.f,
 		PlayerPos - Fwd * 11.f + Right * 10.f,
 		PlayerPos - Fwd * 5.f,

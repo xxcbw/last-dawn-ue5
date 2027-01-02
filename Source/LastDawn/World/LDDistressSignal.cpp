@@ -16,6 +16,7 @@
 #include "World/LDBloodMoonManager.h"
 #include "World/LDHordeMigrationManager.h" // 尸潮日反向互斥守卫
 #include "World/LDZoneStronghold.h"
+#include "World/LDRadioTower.h" // 信号塔完好时求救奖励 +50%（v50）
 
 DEFINE_LOG_CATEGORY_STATIC(LogLDDistressSignal, Log, All);
 
@@ -549,15 +550,29 @@ void ALDDistressSignal::HandleRescued(AActor* Interactor)
 	GetWorldTimerManager().ClearTimer(EventStepTimer);
 	SetPhase(ELDDistressPhase::Idle); // 地图标记随阶段撤下
 
-	// 待发奖励生成（自定义表优先；同 Id 合并防重复行）
+	// 待发奖励生成（自定义表优先；同 Id 合并防重复行）。
+	// 信号塔完好开机通电时奖励 +50%（旧世币与材料全行，
+	// Docs/RadioTower.md）：只在待发清单生成这一刻一次性
+	// 放大（四舍五入，默认表 60/12/8/2/2 -> 90/18/12/3/3），
+	// 满包剩余留待发补领口径不变、补领不重复加成；塔破损/
+	// 关机/未通电/不存在时与旧奖励逐值恒等。判定惰性复查
+	// 并网（无 Tick）。
+	const bool bRadioTowerBonus =
+		ALDRadioTower::IsCampRadioTowerOperational(this);
 	PendingReward.Reset();
 	const TArray<FLDItemAmount> Table = RewardTable.IsEmpty()
 		? DefaultRewardTable() : RewardTable;
-	for (const FLDItemAmount& Row : Table)
+	for (const FLDItemAmount& RowIn : Table)
 	{
-		if (Row.ItemId == NAME_None || Row.Count <= 0)
+		if (RowIn.ItemId == NAME_None || RowIn.Count <= 0)
 		{
 			continue;
+		}
+		FLDItemAmount Row = RowIn;
+		if (bRadioTowerBonus)
+		{
+			Row.Count = FMath::Max(Row.Count,
+				FMath::RoundToInt(Row.Count * 1.5f));
 		}
 		bool bMerged = false;
 		for (FLDItemAmount& Pending : PendingReward)

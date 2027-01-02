@@ -185,7 +185,9 @@ PRESERVE_STORY_CLASSES = (
     "LDWindTurbine", "LDKiln", "LDSmokehouse",
     "LDFishTrap", "LDSaltPan", "LDWaterTank",
     "LDCheesePress", "LDGlassworks", "LDScarecrow",
-    "LDMill", "LDOilPress", "LDPottery", "LDClayPot", "LDSilkwormRack", "LDDyeVat",
+    "LDMill", "LDOilPress", "LDPottery", "LDClayPot", "LDSilkwormRack", "LDDyeVat", "LDStill",
+    # 信号塔关卡不预置（玩家自建，Docs/RadioTower.md）；登记保留名单防手工摆放座被重建清掉
+    "LDRadioTower",
 )
 # 注意不按 LDInfectedCharacter 类名保留：本脚本自己的
 # LD_InfectedSpawn_* 预置怪重建时要删掉重摆，只保留 create 脚本
@@ -207,7 +209,8 @@ PRESERVE_STORY_LABEL_PREFIXES = (
     "LD_WindTurbine_", "LD_Kiln_", "LD_Smokehouse_",
     "LD_FishTrap_", "LD_SaltPan_", "LD_WaterTank_",
     "LD_CheesePress_", "LD_Glassworks_", "LD_Scarecrow_",
-    "LD_Mill_", "LD_OilPress_", "LD_Pottery_", "LD_ClayPot_", "LD_SilkwormRack_", "LD_DyeVat_",
+    "LD_Mill_", "LD_OilPress_", "LD_Pottery_", "LD_ClayPot_", "LD_SilkwormRack_", "LD_DyeVat_", "LD_Still_",
+    "LD_RadioTower_",
 )
 PRESERVE_PLACEHOLDER_TAG = "LD_PlaceholderMarker"
 

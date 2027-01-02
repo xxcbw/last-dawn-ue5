@@ -115,8 +115,9 @@ public:
 	FOnLDBedrollMessage OnSleepMessage;
 	UPROPERTY(BlueprintAssignable, Category = "Bedroll")
 	FOnLDBedrollSlept OnSlept;
-	// 黑屏演出请求（单播，BindDynamic 绑定；见委托注释）
-	UPROPERTY(BlueprintAssignable, Category = "Bedroll")
+	// 黑屏演出请求（单播，BindDynamic 绑定；见委托注释。
+	// 单播动态委托不能用 BlueprintAssignable，UHT 只许 multicast）
+	UPROPERTY(Category = "Bedroll")
 	FOnLDBedrollSleepFadeRequested OnSleepFadeRequested;
 
 	// 交互入口（玩家 Interact 射线分支转发）：距离/存活/昼夜/

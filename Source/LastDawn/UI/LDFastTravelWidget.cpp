@@ -42,7 +42,7 @@ const TCHAR* RidingRowReasonText =
 void SetFontSize(UTextBlock* Label, float Size)
 {
 	if (!Label) return;
-	FSlateFontInfo Font = Label->GetFont();
+	FSlateFontInfo Font = Label->Font;
 	Font.Size = Size;
 	Label->SetFont(Font);
 }
@@ -282,7 +282,7 @@ void ULDFastTravelWidget::RefreshAll()
 		}
 
 		UButton* Row = MakeButton(WidgetTree,
-			FName(FString::Printf(TEXT("BtnDestination_%d"), RowButtons.Num())),
+			FName(*FString::Printf(TEXT("BtnDestination_%d"), RowButtons.Num())),
 			RowText, 36.f);
 		Row->SetIsEnabled(bCanTravel);
 		if (!bCanTravel)

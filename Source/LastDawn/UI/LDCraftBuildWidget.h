@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "Systems/LDItemTypes.h"
+#include "Systems/LDBuildingDemolishComponent.h" // FLDDemolishResult/Preview：UFUNCTION 参数须完整类型（UHT thunk），前置声明不够
 #include "TimerManager.h"
 #include "LDCraftBuildWidget.generated.h"
 
@@ -15,8 +16,6 @@ class ULDCraftingComponent;
 class ULDBuildingComponent;
 class ULDBuildingDemolishComponent;
 class ULDInventoryComponent;
-struct FLDDemolishPreview;
-struct FLDDemolishResult;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FLDOnCraftBuildClosed);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FLDOnCraftBuildPlacementChanged, bool, bPlacementMode);

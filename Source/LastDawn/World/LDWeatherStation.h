@@ -76,8 +76,9 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnLDWeatherStationOperationalCha
 //   开机时提供 Standard 档（预报概率区间半宽 ±15 -> ±8 个
 //   百分点，见 Docs/WeatherForecast.md §5）；破损（耐久
 //   <= 上限 30%，同温室/地窖破损线）、关机或拆除后退回
-//   Rough。Precise 档（±3）留给将来的升级气象站，本类不
-//   发放。档位只收窄区间措辞、不改概率本身（概率由各事件
+//   Rough。Precise 档（±4）由信号塔双完好发放（v50，
+//   ALDRadioTower::ResolveCampAccuracyTier），本类只发放
+//   Standard。档位只收窄区间措辞、不改概率本身（概率由各事件
 //   调度参数决定，气象站不能让寒潮更可能来）。
 // - 造价（建造表已登记，见 Docs §6）：木板 Plank x8
 //   （百叶箱+支架）+ 废铁 Scrap x6（桅杆/风速杯/天线）+

@@ -232,11 +232,14 @@ for _field, _label in [("Mills", "石磨磨坊"),
         print(f"S3 v45 {_label} {_field} 恢复守卫在位")
     else:
         errors.append(f"S3 v45 {_label}缺 LoadedSaveVersion >= 45 && !World.{_field}.IsEmpty() 守卫")
-# v46 陶器坊 / v47 陶罐容器 / v48 蚕架 / v49 染坊：同口径逐字段核对守卫防假过
+# v46 陶器坊 / v47 陶罐容器 / v48 蚕架 / v49 染坊 / v50 信号塔 /
+# v51 蒸馏器：同口径逐字段核对守卫防假过
 for _ver, _field, _label in [(46, "Potteries", "陶器坊"),
                              (47, "ClayPots", "陶罐容器"),
                              (48, "SilkwormRacks", "蚕架"),
-                             (49, "DyeVats", "染坊")]:
+                             (49, "DyeVats", "染坊"),
+                             (50, "RadioTowers", "信号塔"),
+                             (51, "Stills", "蒸馏器")]:
     if re.search(rf"LoadedSaveVersion >= {_ver}\s*&&\s*!World\.{_field}\.IsEmpty\(\)", apply_):
         print(f"S3 v{_ver} {_label} {_field} 恢复守卫在位")
     else:

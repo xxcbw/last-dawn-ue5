@@ -128,11 +128,14 @@ public:
 	// x 装备修正（见 SetEquipmentPerceptionMultiplier）。
 	UFUNCTION(BlueprintPure, Category = "Stealth")
 	float GetPerceptionMultiplier() const;
-	// 装备隐蔽修正口（迷彩外套 CamoJacket，Docs/DyeVat.md）：
-	// 外部在装备变更时写入（穿迷彩 0.85、脱下/换装恢复 1.0），
-	// 乘进 GetPerceptionMultiplier 与姿态倍率连乘；钳制
-	// 0.5~1.0 防误填成隐身/反加成。不进存档（读档恢复装备
-	// 经 OnEquipmentChanged 重写），无 Tick 轮询。
+	// 装备隐蔽修正口（迷彩套 CamoCap/CamoJacket/CamoPants，
+	// Docs/CamoSet.md）：外部在装备变更时写入三件连乘值
+	// （帽 0.93 x 外套 0.85 x 裤 0.92，整套约 0.727、连乘
+	// 钳下限 0.65 在主角重算处，脱下/换装即时恢复），乘进
+	// GetPerceptionMultiplier 与姿态倍率连乘；本口钳制
+	// 0.5~1.0 是防误填成隐身/反加成的硬守卫（比套装下限
+	// 0.65 更宽，不冲突）。不进存档（读档恢复装备经
+	// OnEquipmentChanged 重写），无 Tick 轮询。
 	UFUNCTION(BlueprintCallable, Category = "Stealth")
 	void SetEquipmentPerceptionMultiplier(float Multiplier)
 	{

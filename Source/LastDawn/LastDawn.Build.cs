@@ -6,6 +6,14 @@ public class LastDawn : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 
+		// 关 Unity Build（2027-01-02 首次编译前深查定案）：全工程大量
+		// .cpp 在匿名命名空间定义同名同签名助手（如 ColorForPart 出现在
+		// 19 个文件、SetFontSize 16 个），UE5.5 默认 Unity 合并翻译单元
+		// 后在 CI 干净 checkout 下必重定义报错（Adaptive Unity 对刚改
+		// 文件的豁免在 CI 不适用）。关掉后编译稍慢但结果确定；
+		// 不要删这一行，除非先把所有同名助手改唯一名。
+		bUseUnityBuild = false;
+
 		PublicDependencyModuleNames.AddRange(new string[]
 		{
 			"Core", "CoreUObject", "Engine", "InputCore",

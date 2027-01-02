@@ -1,4 +1,5 @@
 #include "Systems/LDBuildingDemolishComponent.h"
+#include "GameFramework/Actor.h"
 #include "LDBuildPiece.h"
 #include "Systems/LDBuildingComponent.h"
 #include "Systems/LDInventoryComponent.h"

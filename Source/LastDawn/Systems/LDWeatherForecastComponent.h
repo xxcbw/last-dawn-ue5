@@ -117,7 +117,7 @@ enum class ELDForecastRisk : uint8
 
 // 预报准确率档（气象站接口）：只收窄概率区间措辞，不改概率本身。
 // Rough=无气象站默认（区间 ±15 个百分点）；Standard=有气象站
-// （±8）；Precise=气象站升级/主线将来扩展（±3，近点值）。
+// （±8）；Precise=气象站+信号塔双完好（±4，见 Docs/RadioTower.md）。
 UENUM(BlueprintType)
 enum class ELDForecastAccuracyTier : uint8
 {
@@ -230,7 +230,7 @@ public:
 	// 主线在营地气象站建成/拆除/读档恢复时注入档位；改档立即
 	// 静默重算区间文案（不补发 Toast，防建个建筑刷屏）。
 	// 默认 Rough；建议映射：无气象站 Rough、有气象站 Standard、
-	// 升级气象站 Precise（映射归主线，本组件只收档位）。
+	// 气象站+信号塔双完好 Precise（映射归 ALDRadioTower::ResolveCampAccuracyTier，本组件只收档位）。
 	UFUNCTION(BlueprintCallable, Category = "Forecast")
 	void SetForecastAccuracyTier(ELDForecastAccuracyTier InTier);
 	UFUNCTION(BlueprintPure, Category = "Forecast")

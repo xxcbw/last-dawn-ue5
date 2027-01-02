@@ -44,7 +44,7 @@ const TCHAR* CategoryName(ELDCodexCategory Category)
 void SetFontSize(UTextBlock* Label, float Size)
 {
 	if (!Label) return;
-	FSlateFontInfo Font = Label->GetFont();
+	FSlateFontInfo Font = Label->Font;
 	Font.Size = Size;
 	Label->SetFont(Font);
 }
@@ -180,7 +180,7 @@ void ULDCodexWidget::BuildFallbackIfNeeded()
 		for (const ELDCodexCategory Category : Categories)
 		{
 			UButton* Tab = MakeButton(WidgetTree,
-				FName(FString::Printf(TEXT("BtnTab_%d"), static_cast<int32>(Category))),
+				FName(*FString::Printf(TEXT("BtnTab_%d"), static_cast<int32>(Category))),
 				CategoryName(Category));
 			switch (Category)
 			{

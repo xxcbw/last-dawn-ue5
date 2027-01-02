@@ -397,7 +397,9 @@ void ALDInfectedCharacter::ApplyDifficultyHealthScaling(bool bRestoreFullHealth)
 
 void ALDInfectedCharacter::TryAttack(AActor* Target)
 {
-	if (!Target) return;
+	// 池中隐藏/已死不攻击（防回收漏关 AI 时隐形伤害）。
+	if (!Target || IsHidden()
+		|| (Survival && !Survival->IsAlive())) return;
 	const float Now = GetWorld()->GetTimeSeconds();
 	if (Now - LastAttackTime < AttackCooldown) return;
 	if (FVector::Dist(GetActorLocation(), Target->GetActorLocation()) > AttackRange) return;

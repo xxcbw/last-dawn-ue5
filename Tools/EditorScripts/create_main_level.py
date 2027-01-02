@@ -1447,6 +1447,19 @@ DYE_VAT_PLACEMENTS = [
     ("DyeVat_Camp_01", (900.0, 260.0, 0.0), 180.0),  # 蚕架北侧纺织区，空缸开局
 ]
 DYE_VAT_INTERACT_RANGE = 350.0
+# 营地蒸馏器 ALDStillx1（发酵酿精馏烈酒，Docs/Still.md；
+# 存档 v51 Stills 按 StillId 对号）。选点发酵桶 (0,1450)
+# 东侧酿酒角 (380,1450) yaw-90 出酒口朝营地中心，距发酵
+# 桶 380cm、房车 (560,940) 约 540cm，不与发酵桶/帐篷02
+# (-240,1120) 重叠，空器开局；label=LD_Still_<Id>、校验
+# EXPECTED["still_ids"] 改一处改两处；重建保留名单含本类/
+# label 前缀。自建座走建造表 Still 行。摆放未在编辑器
+# 实跑、站位待 PIE 核对。
+STILL_CLASS_PATH = "/Script/LastDawn.LDStill"
+STILL_PLACEMENTS = [
+    ("Still_Camp_01", (380.0, 1450.0, 0.0), -90.0),  # 发酵桶东侧酿酒角，空器开局
+]
+STILL_INTERACT_RANGE = 350.0
 # 工厂辐射区 ALDRadiationZone×1（辐射污染示例区，
 # World/LDRadiationZone.h；玩家在区内按强度累积辐射值，HUD
 # 辐射条+进区 Toast、GameMode 绑掉血、存档 v16 辐射值落盘）。
@@ -3362,6 +3375,15 @@ def _place_dye_vats():
         "标记不能染色")
 
 
+def _place_stills():
+    """幂等摆放营地蒸馏器×1（口径见 STILL_PLACEMENTS 注释）。"""
+    _place_id_facility(
+        STILL_CLASS_PATH, STILL_PLACEMENTS,
+        "LD_Still_", "LD_Still", "still_id", "StillId",
+        "蒸馏器", "ALDStill", STILL_INTERACT_RANGE,
+        "标记不能蒸馏")
+
+
 def _place_battery_banks():
     """幂等摆放营地蓄电池组×1（口径见 BATTERY_BANK_PLACEMENTS 注释）。"""
     _place_id_facility(
@@ -4079,6 +4101,9 @@ def place_story_actors():
 
     # --- 营地染坊×1（存档 v49 对号；空缸开局） ---
     _place_dye_vats()
+
+    # --- 营地蒸馏器×1（存档 v51 对号；空器开局） ---
+    _place_stills()
 
 
 def augment_existing_level(level_subsystem):

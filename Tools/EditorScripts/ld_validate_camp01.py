@@ -726,6 +726,12 @@ EXPECTED = {
     "dye_vat_class": "LDDyeVat",
     "dye_vat_ids": ["DyeVat_Camp_01"],
     "dye_vat_label_prefix": "LD_DyeVat_",
+    # 营地蒸馏器：Still_Camp_01（发酵桶东侧 (380,1450)
+    # yaw-90，空器开局），存档 v51 对号；口径同染坊，缺失/
+    # 只剩占位标记 FAIL。
+    "still_class": "LDStill",
+    "still_ids": ["Still_Camp_01"],
+    "still_label_prefix": "LD_Still_",
     # 工厂辐射区口径：与 create_main_level.py 的
     # RADIATION_ZONE_PLACEMENTS 一致——label
     # LD_RadiationZone_Factory_01 一区真类，强度 2、半径
@@ -976,6 +982,7 @@ def main():
     _check_clay_pots(by_class, by_label, by_tag)
     _check_silkworm_racks(by_class, by_label, by_tag)
     _check_dye_vats(by_class, by_label, by_tag)
+    _check_stills(by_class, by_label, by_tag)
     _check_navmesh(by_class)
     _check_mobile_budget(by_class, actors)
     _summary()
@@ -4828,6 +4835,16 @@ def _check_dye_vats(by_class, by_label, by_tag):
                        "dye_vat_id",
                        "DyeVatId", "在染本批/排队批次/成品仓/耐久",
                        "不能染色", "DyeVat_Built_")
+
+
+def _check_stills(by_class, by_label, by_tag):
+    _check_id_facility(by_class, by_label, by_tag, "蒸馏器",
+                       EXPECTED["still_class"],
+                       EXPECTED["still_ids"],
+                       EXPECTED["still_label_prefix"],
+                       "still_id",
+                       "StillId", "在蒸本批/排队批次/成品仓烈酒/耐久",
+                       "不能蒸馏", "Still_Built_")
 
 
 def _check_navmesh(by_class):

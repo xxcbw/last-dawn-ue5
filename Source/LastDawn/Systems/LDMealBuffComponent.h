@@ -15,6 +15,9 @@
 //     发酵酿 FermentedBrew —— 壮行：同振奋倍率、时长更长
 //     （发酵桶 World/LDFermentBarrel 480 秒一批酿出，不走
 //     篝火配方；与鱼汤振奋共用体力倍率查询、不叠乘）；
+//     烈酒 Spirits —— 烈酒暖身：体力恢复 x1.8、300 秒并
+//     持续回暖体温（蒸馏器 World/LDStill 精馏产出，不走
+//     篝火配方；与壮行/振奋取 max 不叠乘，Docs/Still.md）；
 //     奶酪炖肉 CheeseStew —— 饱腹：与营地炖肉同种类同数值
 //     （奶酪压制架成品的篝火出口，Docs/CheeseRecipes.md；
 //     同种连吃只刷新不叠乘，不另起增益种类）。
@@ -44,7 +47,8 @@ enum class ELDMealBuffKind : uint8
 	Warming     UMETA(DisplayName = "暖胃"), // 草药茶：持续升体温
 	Satiating   UMETA(DisplayName = "饱腹"), // 营地炖肉/奶酪炖肉：饱食/水分衰减减半
 	Invigorating UMETA(DisplayName = "振奋"), // 鱼汤：体力恢复加快
-	Bracing     UMETA(DisplayName = "壮行")  // 发酵酿：同振奋倍率、时长更长
+	Bracing     UMETA(DisplayName = "壮行"), // 发酵酿：同振奋倍率、时长更长
+	Fiery       UMETA(DisplayName = "烈酒暖身") // 烈酒：体力恢复 x1.8+回暖体温
 };
 
 // 一条生效中的增益（HUD 显示剩余时间用；按值返回小数组无开销顾虑）。
@@ -85,6 +89,11 @@ public:
 	// 时喝鱼汤约回到 1.12，病中赶路仍有代价）。
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "MealBuff", meta = (ClampMin = "1"))
 	float InvigoratingStaminaMultiplier = 1.6f;
+	// 烈酒暖身：体力恢复倍率（强于振奋/壮行 1.6；与振奋/
+	// 壮行共存时取 max 不叠乘，见 GetStaminaRegenMultiplier）。
+	// 回暖体温复用 WarmingPerSecond（同暖胃口径，舒适上限封顶）。
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "MealBuff", meta = (ClampMin = "1"))
+	float SpiritsStaminaMultiplier = 1.8f;
 
 	// ---- 三道菜时长（秒；配方/物品登记见文件头）----
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "MealBuff|Duration", meta = (ClampMin = "1"))
@@ -97,6 +106,8 @@ public:
 	float FermentedBrewDurationSeconds = 360.f; // 发酵酿 6 分钟（酿造耗时换长效）
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "MealBuff|Duration", meta = (ClampMin = "1"))
 	float CheeseStewDurationSeconds = 300.f; // 奶酪炖肉 5 分钟（饱腹，与营地炖肉同长不超模）
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "MealBuff|Duration", meta = (ClampMin = "1"))
+	float SpiritsDurationSeconds = 300.f; // 烈酒 5 分钟（烈酒暖身，蒸馏耗时换强效）
 
 	UPROPERTY(BlueprintAssignable, Category = "MealBuff") FOnLDMealBuffStarted OnMealBuffStarted;
 	UPROPERTY(BlueprintAssignable, Category = "MealBuff") FOnLDMealBuffExpired OnMealBuffExpired;
@@ -144,6 +155,11 @@ public:
 	UFUNCTION(BlueprintPure, Category = "MealBuff")
 	float GetStaminaRegenMultiplier() const
 	{
+		// 烈酒暖身 x1.8 优先（与振奋/壮行取 max 不叠乘）
+		if (HasBuff(ELDMealBuffKind::Fiery))
+		{
+			return SpiritsStaminaMultiplier;
+		}
 		return (HasBuff(ELDMealBuffKind::Invigorating)
 			|| HasBuff(ELDMealBuffKind::Bracing))
 			? InvigoratingStaminaMultiplier : 1.f;

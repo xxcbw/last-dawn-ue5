@@ -1,5 +1,6 @@
 #include "LDInfectedAIController.h"
 #include "LDInfectedCharacter.h"
+#include "LDSurvivalComponent.h" // Survival->IsAlive() 守卫须完整类型
 #include "Systems/LDStealthComponent.h" // 玩家潜行感知倍率
 #include "Systems/LDLightAttractionComponent.h" // 夜间光源感知倍率
 #include "Kismet/GameplayStatics.h"
@@ -19,6 +20,8 @@ void ALDInfectedAIController::ResetForPoolReuse(const FVector& NewHome)
 	NextPatrolTime = 0.f;
 	AttractionEndTime = -1.f;
 	State = ELDInfectedState::Patrol;
+	LastChaseDestination = FVector::ZeroVector;
+	LastChaseMoveTime = -10.f;
 	StopMovement();
 }
 
@@ -51,7 +54,10 @@ void ALDInfectedAIController::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	ALDInfectedCharacter* Self = Cast<ALDInfectedCharacter>(GetPawn());
 	ACharacter* Player = UGameplayStatics::GetPlayerCharacter(this, 0);
-	if (!Self || !Player) return;
+	// 池中隐藏/已死不跑 AI（对象池已关控制器 Tick，此为兜底守卫，
+	// 防回收路径漏关时隐形怪追击攻击）。
+	if (!Self || !Player || Self->IsHidden()
+		|| (Self->Survival && !Self->Survival->IsAlive())) return;
 	if (HomeLocation.IsNearlyZero()) HomeLocation = Self->GetActorLocation();
 
 	const float Dist = FVector::Dist(Self->GetActorLocation(), Player->GetActorLocation());
@@ -97,7 +103,16 @@ void ALDInfectedAIController::Tick(float DeltaSeconds)
 	else if (Dist <= Sight)
 	{
 		State = ELDInfectedState::Chase;
-		MoveToActor(Player, Self->AttackRange * 0.8f);
+		const float Now = GetWorld()->GetTimeSeconds();
+		const FVector PlayerLoc = Player->GetActorLocation();
+		if (Now - LastChaseMoveTime >= 0.6f
+			|| FVector::DistSquared(PlayerLoc, LastChaseDestination)
+				> 200.f * 200.f)
+		{
+			LastChaseMoveTime = Now;
+			LastChaseDestination = PlayerLoc;
+			MoveToActor(Player, Self->AttackRange * 0.8f);
+		}
 	}
 	else if (IsAttracted())
 	{
@@ -115,7 +130,7 @@ void ALDInfectedAIController::Tick(float DeltaSeconds)
 		const float Now = GetWorld()->GetTimeSeconds();
 		if (Now >= NextPatrolTime)
 		{
-			NextPatrolTime = Now + FMath::RandRange(4.f, 8.f);
+			NextPatrolTime = Now + FMath::FRandRange(4.f, 8.f);
 			PickPatrolPoint();
 		}
 	}

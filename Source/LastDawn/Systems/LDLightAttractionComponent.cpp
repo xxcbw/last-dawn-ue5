@@ -13,6 +13,7 @@
 #include "World/LDGlassworks.h" // 玻璃工坊炉火吸引扫描列（v44）
 #include "World/LDOilPress.h" // 榨油坊油脂气味吸引扫描列（v45，取 max 不叠加）
 #include "World/LDPottery.h" // 陶器坊窑火吸引扫描列（v46，取 max 不叠加）
+#include "World/LDStill.h" // 蒸馏器炉火吸引扫描列（v51，取 max 不叠加）
 
 ULDLightAttractionComponent::ULDLightAttractionComponent()
 {
@@ -200,6 +201,19 @@ float ULDLightAttractionComponent::ComputeCampfireFalloff01(
 				CachedPotteries.Add(TWeakObjectPtr<ALDPottery>(Pottery));
 			}
 		}
+		// 同一次重扫顺带扫蒸馏器（v51，同一位移门/间隔
+		// 门，不新增扫描频率）；ComputeStillBonus 只读此缓存
+		CachedStills.Reset();
+		TArray<AActor*> StillList;
+		UGameplayStatics::GetAllActorsOfClass(GetWorld(),
+			ALDStill::StaticClass(), StillList);
+		for (AActor* Actor : StillList)
+		{
+			if (ALDStill* Still = Cast<ALDStill>(Actor))
+			{
+				CachedStills.Add(TWeakObjectPtr<ALDStill>(Still));
+			}
+		}
 		LastCampfireScanLocation = OwnerLocation;
 		LastCampfireScanTimeSeconds = NowSeconds;
 		bHasCampfireScan = true;
@@ -354,6 +368,26 @@ float ULDLightAttractionComponent::ComputePotteryBonus(
 	return FMath::Max(BestBonus, 0.f);
 }
 
+float ULDLightAttractionComponent::ComputeStillBonus(
+	const FVector& OwnerLocation, double /*NowSeconds*/)
+{
+	// 缓存由 ComputeCampfireFalloff01 的同一重扫门维护；多座
+	// 取 max 不叠加，未蒸馏恒 0（GetLightAttractionBonusAt
+	// 内部判定，酸雨/破损暂停期间炉火未熄加成照常）
+	float BestBonus = 0.f;
+	for (const TWeakObjectPtr<ALDStill>& WeakStill : CachedStills)
+	{
+		const ALDStill* Still = WeakStill.Get();
+		if (!Still || !Still->IsDistilling())
+		{
+			continue;
+		}
+		BestBonus = FMath::Max(BestBonus,
+			Still->GetLightAttractionBonusAt(OwnerLocation));
+	}
+	return FMath::Max(BestBonus, 0.f);
+}
+
 void ULDLightAttractionComponent::Evaluate(bool bSuppressToast)
 {
 	const AActor* Owner = GetOwner();
@@ -377,6 +411,7 @@ void ULDLightAttractionComponent::Evaluate(bool bSuppressToast)
 	bool bGlassworksExposing = false;
 	bool bOilPressScentExposing = false;
 	bool bPotteryExposing = false;
+	bool bStillExposing = false;
 	if (NightFactor > 0.f)
 	{
 		if (const ALDPlayerCharacter* Player =
@@ -409,6 +444,8 @@ void ULDLightAttractionComponent::Evaluate(bool bSuppressToast)
 			ComputeOilPressScentBonus(OwnerLocation, NowSeconds);
 		const float PotteryBonusValue =
 			ComputePotteryBonus(OwnerLocation, NowSeconds);
+		const float StillBonusValue =
+			ComputeStillBonus(OwnerLocation, NowSeconds);
 		// 气味列与光源各列取 max 不叠加（v45）：0.06 恒弱
 		// 于明火，有火时自动被盖过、无火贴坊压榨才成立
 		const float StationBonusValue = FMath::Max(
@@ -416,7 +453,8 @@ void ULDLightAttractionComponent::Evaluate(bool bSuppressToast)
 			FMath::Max(FMath::Max(KilnBonusValue, SmokehouseBonusValue),
 				FMath::Max(FMath::Max(GlassworksBonusValue,
 						OilPressScentBonusValue),
-					PotteryBonusValue)));
+					FMath::Max(PotteryBonusValue,
+						StillBonusValue))));
 		if (StationBonusValue > 0.f)
 		{
 			if (CampfireBonusValue >= StationBonusValue)
@@ -443,6 +481,10 @@ void ULDLightAttractionComponent::Evaluate(bool bSuppressToast)
 			{
 				bPotteryExposing = true;
 			}
+			else if (StillBonusValue >= StationBonusValue)
+			{
+				bStillExposing = true;
+			}
 			else
 			{
 				bOilPressScentExposing = true;
@@ -467,6 +509,8 @@ void ULDLightAttractionComponent::Evaluate(bool bSuppressToast)
 		? ELDLightExposureSource::FlashlightAndGlassworks
 		: bFlashlightExposing && bPotteryExposing
 		? ELDLightExposureSource::FlashlightAndPottery
+		: bFlashlightExposing && bStillExposing
+		? ELDLightExposureSource::FlashlightAndStill
 		: bFlashlightExposing && bOilPressScentExposing
 		? ELDLightExposureSource::FlashlightAndOilPressScent
 		: bFlashlightExposing ? ELDLightExposureSource::Flashlight
@@ -476,6 +520,7 @@ void ULDLightAttractionComponent::Evaluate(bool bSuppressToast)
 		: bSmokehouseExposing ? ELDLightExposureSource::Smokehouse
 		: bGlassworksExposing ? ELDLightExposureSource::Glassworks
 		: bPotteryExposing ? ELDLightExposureSource::Pottery
+		: bStillExposing ? ELDLightExposureSource::Still
 		: bOilPressScentExposing ? ELDLightExposureSource::OilPressScent
 		: ELDLightExposureSource::None;
 
@@ -497,6 +542,8 @@ void ULDLightAttractionComponent::Evaluate(bool bSuppressToast)
 			? FText::FromString(TEXT("玻璃工坊的炉火在夜里很显眼，会引来感染者"))
 			: ExposureSource == ELDLightExposureSource::Pottery
 			? FText::FromString(TEXT("陶器坊的窑火在夜里很显眼，会引来感染者"))
+			: ExposureSource == ELDLightExposureSource::Still
+			? FText::FromString(TEXT("蒸馏器的炉火在夜里很显眼，会引来感染者"))
 			: ExposureSource == ELDLightExposureSource::OilPressScent
 			? FText::FromString(TEXT("榨油坊的油脂气味在夜里会招来感染者"))
 			: FText::FromString(TEXT("夜里开手电会引来感染者，关灯更隐蔽"));

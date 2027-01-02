@@ -17,6 +17,7 @@
 #include "Systems/LDCodexComponent.h"
 #include "Systems/LDSeasonComponent.h" // 四季刷怪倍率（动物上限/感染者补员节奏）
 #include "TimerManager.h"
+#include "LDQualitySettings.h" // 刷怪上限跟随当前画质档/热降级
 
 ALDSpawnDirector::ALDSpawnDirector()
 {
@@ -113,12 +114,21 @@ int32 ALDSpawnDirector::GetCurrentCap() const
 {
 	const bool bNight = DayNight && DayNight->IsNight();
 	int32 Cap = 12;
-	switch (QualityTier)
+	// 有效档 = 关卡属性与当前画质档取低：低端机自动落流畅档/
+	// 玩家手动切流畅时不再按均衡刷怪；热降级 2/3 级再压上限
+	// （只停补员、不杀活怪），降级不能只降像素不降实体。
+	const ELDQualityTier EffectiveTier = static_cast<ELDQualityTier>(
+		FMath::Min(static_cast<int32>(QualityTier),
+			static_cast<int32>(ULDQualitySettings::GetCurrentTier())));
+	switch (EffectiveTier)
 	{
 	case ELDQualityTier::Smooth:  Cap = bNight ? 12 : 8;  break;
 	case ELDQualityTier::Balanced: Cap = bNight ? 20 : 12; break; // 默认档
 	case ELDQualityTier::Extreme: Cap = bNight ? 28 : 16; break; // 手动极致档
 	}
+	const int32 ThermalStep = ULDQualitySettings::GetThermalStep();
+	if (ThermalStep >= 3) Cap = FMath::Max(4, Cap * 3 / 5);
+	else if (ThermalStep >= 2) Cap = FMath::Max(4, Cap * 3 / 4);
 	return Cap + SurgeExtraCap;
 }
 
@@ -872,7 +882,10 @@ void ALDSpawnDirector::PruneAndRecycle(const FVector& PlayerLocation)
 int32 ALDSpawnDirector::GetWildlifeCap() const
 {
 	int32 Cap = 6;
-	switch (QualityTier)
+	const ELDQualityTier EffectiveTier = static_cast<ELDQualityTier>(
+		FMath::Min(static_cast<int32>(QualityTier),
+			static_cast<int32>(ULDQualitySettings::GetCurrentTier())));
+	switch (EffectiveTier)
 	{
 	case ELDQualityTier::Smooth:   Cap = 4; break;
 	case ELDQualityTier::Balanced: Cap = 6; break; // 默认档：6 只低频步进不烫
@@ -1107,8 +1120,8 @@ void ALDSpawnDirector::HandleWildlifeDied(ALDWildlifeAnimal* Animal,
 		{
 			continue;
 		}
-		const FVector Offset(FMath::RandRange(-70.f, 70.f),
-			FMath::RandRange(-70.f, 70.f), 40.f);
+		const FVector Offset(FMath::FRandRange(-70.f, 70.f),
+			FMath::FRandRange(-70.f, 70.f), 40.f);
 		const FTransform Transform(FRotator::ZeroRotator, Origin + Offset);
 		AActor* Spawned = Pool ? Pool->Acquire(DropClass, Transform)
 			: GetWorld()->SpawnActor<AActor>(DropClass, Transform);

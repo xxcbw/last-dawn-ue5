@@ -2,15 +2,15 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "TimerManager.h"
+#include "Combat/LDCombatTypes.h" // FLDDamageInfo：UFUNCTION 参数须完整类型（UHT thunk），前置声明不够
+#include "LDSurvivalComponent.h" // 内联 IsAlive() 调 Survival->IsAlive()，须完整类型（仅前置声明会 C2027）
 #include "LDCampNpcCharacter.generated.h"
 
 class ULDCampNpcComponent;
-class ULDSurvivalComponent;
 class ULDDamageReceiverComponent;
 class ALDDayNightCycle;
 class ALDNightRaidManager;
 class ALDWatchtower;
-struct FLDDamageInfo;
 
 // 营地 NPC 日夜作息状态（Docs/CampNpcSchedule.md）：白天巡逻/停留、
 // 夜里回篝火聚集休息、夜袭/受击警戒、对话暂停。蓝图/AnimBP 读

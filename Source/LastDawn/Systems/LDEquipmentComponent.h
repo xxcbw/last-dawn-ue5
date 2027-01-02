@@ -13,8 +13,8 @@
 //   减伤是纯函数计算，受击时由 ULDDamageReceiverComponent 集成调用，
 //   不常驻轮询、不持有场景引用。
 // - 物品表现状：LDItemTypes 内置默认表已按本组件
-//   约定 Id 补齐 14 件护甲行（布衣/皮革/丝绸内衬皮甲/废铁四件套 + 防辐射服 + 迷彩外套
-//   HazmatSuit，Category=Tool、
+//   约定 Id 补齐 16 件护甲行（布衣/皮革/丝绸内衬皮甲/废铁四件套 + 防辐射服
+//   HazmatSuit + 迷彩套 CamoCap/CamoJacket/CamoPants，Category=Tool、
 //   MaxStack=1），护甲可正常入背包；FLDItemDef 仍无护甲类别/槽位/
 //   防御字段，槽位/防御/耐久上限以本组件静态默认护甲表为准（见
 //   LDEquipmentComponent.cpp DefaultArmorDefs）。策划也可在蓝图上用

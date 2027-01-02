@@ -280,6 +280,11 @@ def main():
         # 字符串已被 strip 掉，改用原文提取模块名（限定依赖数组附近，粗提取全部引号词）
         raw = read(build_cs)
         linked = set(re.findall(r'"([A-Za-z0-9_]+)"', raw))
+        # Unity Build 必须关（2027-01-02 深查）：大量 .cpp 匿名命名空间
+        # 同名助手（ColorForPart×19 等），Unity 合并后 CI 必重定义。
+        if not re.search(r'bUseUnityBuild\s*=\s*false', txt):
+            add('ERROR', 'M2', build_cs,
+                '未设 bUseUnityBuild = false：匿名命名空间同名助手在 Unity Build 下必重定义')
     else:
         add('ERROR', 'M0', build_cs, 'LastDawn.Build.cs 不存在')
 
@@ -352,7 +357,9 @@ def main():
         'Camera/PlayerCameraManager.h',    # Engine APlayerCameraManager
         'Shakes/LegacyCameraShake.h',      # Engine ULegacyCameraShake
         'Math/NumericLimits.h',            # Core TNumericLimits（野生动物批）
+        'Math/RotationMatrix.h',           # Core FRotationMatrix（2027-01-02 深查补 include）
         'UObject/ConstructorHelpers.h',    # CoreUObject FObjectFinder（同上）
+        'UObject/SoftObjectPtr.h',         # CoreUObject TSoftObjectPtr（2027-01-02 深查补 include）
     } | {v[0] for v in SYMBOL_HEADERS.values()} | {
         e for v in SYMBOL_HEADERS.values() for e in v[1]}
 

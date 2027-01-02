@@ -59,6 +59,8 @@
 #include "World/LDClayPot.h" // 陶罐容器收集/恢复（v47）
 #include "World/LDSilkwormRack.h" // 蚕架收集/恢复（v48）
 #include "World/LDDyeVat.h" // 染坊收集/恢复（v49）
+#include "World/LDRadioTower.h" // 信号塔收集/恢复（v50）
+#include "World/LDStill.h" // 蒸馏器收集/恢复（v51）
 #include "Systems/LDWeatherForecastComponent.h" // 读档后预报档位注入
 #include "World/LDLivestockPen.h"
 #include "World/LDAnimalCaptureComponent.h" // 携带动物物种（v25）
@@ -1774,6 +1776,64 @@ void ULDSaveSubsystem::CapturePlayerAndWorldState(ALDPlayerCharacter* Player, UL
 			}
 			SeenDyeVatIds.Add(DyeVat->DyeVatId);
 			World.DyeVats.Add(DyeVat->ExportSave());
+		}
+	}
+	// 信号塔（v50）：全图按 TowerId 捕获开关（同染坊口径，
+	// 至多一座守卫下至多一条）；通电态不入档。
+	World.RadioTowers.Reset();
+	{
+		TArray<AActor*> RadioTowerActors;
+		UGameplayStatics::GetAllActorsOfClass(this, ALDRadioTower::StaticClass(), RadioTowerActors);
+		TSet<FName> SeenTowerIds;
+		for (AActor* Actor : RadioTowerActors)
+		{
+			ALDRadioTower* Tower = Cast<ALDRadioTower>(Actor);
+			if (!Tower || Tower->IsActorBeingDestroyed()) continue;
+			if (Tower->TowerId.IsNone())
+			{
+				UE_LOG(LogTemp, Warning,
+					TEXT("[LastDawn][Save] 信号塔 %s TowerId 为空（BeginPlay 未跑？），不进存档"),
+					*Tower->GetName());
+				continue;
+			}
+			if (SeenTowerIds.Contains(Tower->TowerId))
+			{
+				UE_LOG(LogTemp, Warning,
+					TEXT("[LastDawn][Save] 信号塔 TowerId %s 重复（%s），只捕获第一座"),
+					*Tower->TowerId.ToString(), *Tower->GetName());
+				continue;
+			}
+			SeenTowerIds.Add(Tower->TowerId);
+			World.RadioTowers.Add(Tower->ExportState());
+		}
+	}
+	// 蒸馏器（v51）：全图按 StillId 捕获在蒸/排队/成品仓
+	// （同信号塔口径）；空器同样入档；离线不结算。
+	World.Stills.Reset();
+	{
+		TArray<AActor*> StillActors;
+		UGameplayStatics::GetAllActorsOfClass(this, ALDStill::StaticClass(), StillActors);
+		TSet<FName> SeenStillIds;
+		for (AActor* Actor : StillActors)
+		{
+			ALDStill* Still = Cast<ALDStill>(Actor);
+			if (!Still || Still->IsActorBeingDestroyed()) continue;
+			if (Still->StillId.IsNone())
+			{
+				UE_LOG(LogTemp, Warning,
+					TEXT("[LastDawn][Save] 蒸馏器 %s StillId 为空（BeginPlay 未跑？），不进存档"),
+					*Still->GetName());
+				continue;
+			}
+			if (SeenStillIds.Contains(Still->StillId))
+			{
+				UE_LOG(LogTemp, Warning,
+					TEXT("[LastDawn][Save] 蒸馏器 StillId %s 重复（%s），只捕获第一座"),
+					*Still->StillId.ToString(), *Still->GetName());
+				continue;
+			}
+			SeenStillIds.Add(Still->StillId);
+			World.Stills.Add(Still->ExportSave());
 		}
 	}
 	// 搜刮刷新点（v29）：全图按 LootPointId 捕获剩余物资/
@@ -3969,14 +4029,88 @@ void ULDSaveSubsystem::ApplyPlayerAndWorldState(ALDPlayerCharacter* Player, cons
 		}
 		UE_LOG(LogTemp, Log, TEXT("[LastDawn][Save] 染坊恢复 %d 座"), RestoredDyeVats);
 	}
+	// 信号塔（v50）：仅读入版本 >=50 按 TowerId 对号
+	// ImportState，旧档整段跳过不重置（同染坊口径，恢复在
+	// 建造 ImportFromSave 之后）；ImportState 内同步电力
+	// 注册，通电态按发电机账面现算。
+	if (LoadedSaveVersion >= 50 && !World.RadioTowers.IsEmpty())
+	{
+		TMap<FName, const FLDRadioTowerSaveData*> SavedByTowerId;
+		for (const FLDRadioTowerSaveData& Data : World.RadioTowers)
+		{
+			if (!Data.TowerId.IsNone() && !SavedByTowerId.Contains(Data.TowerId))
+			{
+				SavedByTowerId.Add(Data.TowerId, &Data);
+			}
+		}
+		TArray<AActor*> RadioTowerActors;
+		UGameplayStatics::GetAllActorsOfClass(this, ALDRadioTower::StaticClass(), RadioTowerActors);
+		int32 RestoredRadioTowers = 0;
+		for (AActor* Actor : RadioTowerActors)
+		{
+			ALDRadioTower* Tower = Cast<ALDRadioTower>(Actor);
+			if (!Tower || Tower->IsActorBeingDestroyed()
+				|| Tower->TowerId.IsNone()) continue;
+			if (const FLDRadioTowerSaveData* Data = SavedByTowerId.FindRef(Tower->TowerId))
+			{
+				Tower->ImportState(*Data);
+				SavedByTowerId.Remove(Tower->TowerId);
+				++RestoredRadioTowers;
+			}
+		}
+		if (!SavedByTowerId.IsEmpty())
+		{
+			UE_LOG(LogTemp, Warning,
+				TEXT("[LastDawn][Save] 存档里 %d 座信号塔在关卡中找不到（已拆除/改 TowerId？），忽略其状态"),
+				SavedByTowerId.Num());
+		}
+		UE_LOG(LogTemp, Log, TEXT("[LastDawn][Save] 信号塔恢复 %d 座"), RestoredRadioTowers);
+	}
+	// 蒸馏器（v51）：仅读入版本 >=51 按 StillId 对号
+	// ApplySave，旧档整段跳过不重置（同信号塔口径，恢复在
+	// 建造 ImportFromSave 之后）；离线蒸馏不结算。
+	if (LoadedSaveVersion >= 51 && !World.Stills.IsEmpty())
+	{
+		TMap<FName, const FLDStillSaveData*> SavedByStillId;
+		for (const FLDStillSaveData& Data : World.Stills)
+		{
+			if (!Data.StillId.IsNone() && !SavedByStillId.Contains(Data.StillId))
+			{
+				SavedByStillId.Add(Data.StillId, &Data);
+			}
+		}
+		TArray<AActor*> StillActors;
+		UGameplayStatics::GetAllActorsOfClass(this, ALDStill::StaticClass(), StillActors);
+		int32 RestoredStills = 0;
+		for (AActor* Actor : StillActors)
+		{
+			ALDStill* Still = Cast<ALDStill>(Actor);
+			if (!Still || Still->IsActorBeingDestroyed()
+				|| Still->StillId.IsNone()) continue;
+			if (const FLDStillSaveData* Data = SavedByStillId.FindRef(Still->StillId))
+			{
+				Still->ApplySave(*Data);
+				SavedByStillId.Remove(Still->StillId);
+				++RestoredStills;
+			}
+		}
+		if (!SavedByStillId.IsEmpty())
+		{
+			UE_LOG(LogTemp, Warning,
+				TEXT("[LastDawn][Save] 存档里 %d 座蒸馏器在关卡中找不到（已拆除/改 StillId？），忽略其状态"),
+				SavedByStillId.Num());
+		}
+		UE_LOG(LogTemp, Log, TEXT("[LastDawn][Save] 蒸馏器恢复 %d 座"), RestoredStills);
+	}
 	// 读档后统一注入预报档位（不分版本）：v36 恢复开关后
 	// 按活站状态对齐；旧档跳过恢复时同样按当前活站注入
 	// （预置完好座标准精度、档里已拆座退回粗略），防预报
 	// 组件缓存停在读档前会话的档位。注入同值无副作用。
 	if (Player && Player->WeatherForecast)
 	{
+		// 双完好判定归信号塔静态口（Precise/Standard/Rough）
 		Player->WeatherForecast->SetForecastAccuracyTier(
-			ALDWeatherStation::ResolveCampAccuracyTier(this));
+			ALDRadioTower::ResolveCampAccuracyTier(this));
 	}
 
 	// 搜刮刷新点（v29）：仅读入版本 >=29 恢复，旧档整段

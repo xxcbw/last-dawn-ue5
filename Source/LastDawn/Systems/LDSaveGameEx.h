@@ -301,7 +301,16 @@ struct LASTDAWN_API FLDSaveHeader
 //        成品仓迷彩布与染色丝绸按 DyeVatId 对号，离线不
 //        结算；旧档 <49 整段跳过染坊恢复不重置；桑叶/丝绸
 //        内衬皮甲三件/迷彩布/染色丝绸/迷彩外套物品行追加
-//        表尾不另升版、迷彩隐蔽修正不入档读档现算）（当前）
+//        表尾不另升版、迷彩隐蔽修正不入档读档现算）
+//   v50 = 信号塔 RadioTowers 数组（开关按 TowerId 对号，
+//        位置/耐久走建造记录、Health 仅手工座兜底，通电态
+//        不入档读档按发电机账面现算；旧档 <50 整段跳过信号
+//        塔恢复不重置；预报 Precise 档与求救奖励加成均为
+//        现算不入档）
+//   v51 = 蒸馏器 Stills 数组（在蒸本批/剩余秒数/排队批次/
+//        成品仓烈酒按 StillId 对号，离线不结算；旧档 <51
+//        整段跳过蒸馏器恢复不重置；烈酒 Spirits 物品行追加
+//        表尾不另升版、烈酒暖身增益不入档读档消失）（当前）
 // 迁移在 MigrateIfNeeded 里单向向前，旧字段 Inventory 始终同步写一份，
 // 保证回退到旧构建也能读到资源数量（降级兼容）。
 // 槽位与网页版 lastdawn_dev60__ / 公众 v58 完全隔离（沿用 LDSettings 口径）。
@@ -311,7 +320,7 @@ class LASTDAWN_API ULDSaveGameEx : public ULDSaveGame
 {
 	GENERATED_BODY()
 public:
-	static constexpr int32 CurrentSaveVersion = 49;
+	static constexpr int32 CurrentSaveVersion = 51;
 
 	UPROPERTY() FLDSaveHeader Header;
 	UPROPERTY() FLDInventorySaveData InventoryData;

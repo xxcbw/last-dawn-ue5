@@ -220,8 +220,8 @@ private:
 	TWeakObjectPtr<class ULDWeaponModComponent> BoundWeaponMods;
 	TWeakObjectPtr<class ULDSurvivalComponent> BoundSurvival;
 
-	TObjectPtr<UCanvasPanel> ScopeCanvas;
-	TObjectPtr<UTextBlock> InfoLabel;
+	UPROPERTY() TObjectPtr<UCanvasPanel> ScopeCanvas;
+	UPROPERTY() TObjectPtr<UTextBlock> InfoLabel;
 	FString CachedInfoText;
 
 	bool bAiming = false;

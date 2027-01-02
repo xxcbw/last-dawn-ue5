@@ -345,7 +345,7 @@ FText ULDWeatherForecastComponent::MakeRangeText(float Probability01,
 	{
 		return FText::GetEmpty();
 	}
-	// 区间半宽按准确率档（百分点）：粗略 ±15 / 标准 ±8 / 精确 ±3。
+	// 区间半宽按准确率档（百分点）：粗略 ±15 / 标准 ±8 / 精确 ±4（气象站+信号塔双完好）。
 	// 上下限取整到 5 的倍数，文案不装精确（预报不是全知）
 	float HalfWidth = 0.15f;
 	if (AccuracyTier == ELDForecastAccuracyTier::Standard)
@@ -354,7 +354,7 @@ FText ULDWeatherForecastComponent::MakeRangeText(float Probability01,
 	}
 	else if (AccuracyTier == ELDForecastAccuracyTier::Precise)
 	{
-		HalfWidth = 0.03f;
+		HalfWidth = 0.04f;
 	}
 	const int32 LowPercent = FMath::Clamp(
 		FMath::FloorToInt((Probability01 - HalfWidth) * 20.f) * 5, 0, 100);

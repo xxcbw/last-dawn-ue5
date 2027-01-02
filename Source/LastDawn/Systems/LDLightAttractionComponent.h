@@ -11,6 +11,7 @@ class ALDSmokehouse;
 class ALDGlassworks;
 class ALDOilPress;
 class ALDPottery;
+class ALDStill;
 class ALDDayNightCycle;
 
 // ============================================================================
@@ -117,7 +118,9 @@ enum class ELDLightExposureSource : uint8
 	OilPressScent     UMETA(DisplayName = "榨油坊油脂气味"),
 	FlashlightAndOilPressScent UMETA(DisplayName = "手电+榨油坊油脂气味"),
 	Pottery           UMETA(DisplayName = "陶器坊窑火"),
-	FlashlightAndPottery UMETA(DisplayName = "手电+陶器坊窑火")
+	FlashlightAndPottery UMETA(DisplayName = "手电+陶器坊窑火"),
+	Still             UMETA(DisplayName = "蒸馏器炉火"),
+	FlashlightAndStill UMETA(DisplayName = "手电+蒸馏器炉火")
 };
 
 // Toast 文案（首次暴露/冷却后再次暴露，组件侧已节流）：
@@ -263,6 +266,11 @@ private:
 	// 自带距离衰减，雨天半速/酸雨破损暂停窑火未熄加成
 	// 照常，与篝火共用同一重扫门，Docs/Pottery.md）。
 	float ComputePotteryBonus(const FVector& OwnerLocation, double NowSeconds);
+	// 蒸馏器炉火原始加成 0..0.16（v51，多座蒸馏中蒸馏器
+	// 取 max 不叠加；ALDStill::GetLightAttractionBonusAt
+	// 自带距离衰减，酸雨/破损暂停炉火未熄加成照常，与
+	// 篝火共用同一重扫门，Docs/Still.md）。
+	float ComputeStillBonus(const FVector& OwnerLocation, double NowSeconds);
 	// 昼夜暴露系数：全夜 1 / 低光照时段 ShoulderFactor / 白天 0。
 	float ComputeNightFactor01();
 
@@ -287,6 +295,8 @@ private:
 	TArray<TWeakObjectPtr<ALDOilPress>> CachedOilPresses;
 	// 陶器坊弱引用缓存（v46，与篝火同一重扫门）。
 	TArray<TWeakObjectPtr<ALDPottery>> CachedPotteries;
+	// 蒸馏器弱引用缓存（v51，与篝火同一重扫门）。
+	TArray<TWeakObjectPtr<ALDStill>> CachedStills;
 	FVector LastCampfireScanLocation = FVector::ZeroVector;
 	double LastCampfireScanTimeSeconds = -100000.0;
 	bool bHasCampfireScan = false;

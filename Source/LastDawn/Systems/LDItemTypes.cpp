@@ -812,6 +812,54 @@ const TMap<FName, FLDItemDef>& LDItems::DefaultDefs()
 		CamoJacket.Description = FText::FromString(
 			TEXT("迷彩布缝的外套，比布夹克结实、比皮夹克轻。灰绿斑纹在野外不扎眼。"));
 		CamoJacket.Quality = ELDItemQuality::Uncommon;
+
+		// —— 迷彩帽/迷彩裤（2027-01-02 迷彩套装批，追加
+		// 表尾不重排、不因物品行升存档版本；新 Id 旧档无
+		// 此物、读档无碍，已穿随现有 FLDEquipmentSaveData
+		// 按 ItemId+耐久落盘、读档查护甲表自动兼容，见
+		// Docs/CamoSet.md）：与迷彩外套凑整套，迷彩布
+		// DyedCloth（染坊产物）下游。Tool/单件不堆叠同
+		// 既有护甲口径、品质 Uncommon 同外套；负重帽
+		// 0.4kg 介于布帽 0.3 与皮帽 0.6 之间、裤 0.8kg
+		// 介于布长裤 0.6 与皮裤 1.1 之间。防御/耐久在
+		// LDEquipmentComponent 默认护甲表（帽 5.5/80、
+		// 裤 6.5/88），隐蔽倍率帽 x0.93/裤 x0.92 与外套
+		// x0.85 连乘（主角装备变更事件重算，见
+		// LDPlayerCharacter）。Id 以 Camo 开头：主角护甲
+		// 表现件按 Camo 前缀判迷彩外观。配方绑工作台
+		// 吃 DyedCloth+Fiber（LDCraftingComponent 同名
+		// 条）。图标 T_Icon_CamoCap/T_Icon_CamoPants 已由
+		// generate_item_icons.py 真生成（物品/图标
+		// 107 -> 109 件，三处清单同步）——
+		FLDItemDef& CamoCap = M.Add(TEXT("CamoCap"),
+			MakeDef(TEXT("CamoCap"), TEXT("迷彩帽"), ELDItemCategory::Tool, 1, 0.4f));
+		CamoCap.Description = FText::FromString(
+			TEXT("迷彩布缝的帽子，灰绿斑纹压住头顶轮廓。比布帽结实、比皮帽轻，野外不扎眼。"));
+		CamoCap.Quality = ELDItemQuality::Uncommon;
+		FLDItemDef& CamoPants = M.Add(TEXT("CamoPants"),
+			MakeDef(TEXT("CamoPants"), TEXT("迷彩裤"), ELDItemCategory::Tool, 1, 0.8f));
+		CamoPants.Description = FText::FromString(
+			TEXT("迷彩布缝的长裤，膝盖处加厚。比布长裤结实、比皮裤轻，草丛里不扎眼。"));
+		CamoPants.Quality = ELDItemQuality::Uncommon;
+
+		// —— 烈酒（2027-01-02 蒸馏器批，追加表尾不重排、
+		// 不因物品行升存档版本；新 Id 旧档无此物、读档无碍，
+		// 见 Docs/Still.md）：Spirits 是蒸馏器 World/LDStill
+		// 产出（发酵酿 2+木炭 1 蒸 420 秒出 1，Consumable/
+		// 堆叠 10/0.5kg 同发酵酿规格、品质 Uncommon、快捷栏
+		// 可用）。即时回复饱食 10+水分 20（烈酒不解渴，低于
+		// 发酵酿 15/35）；限时增益走 ULDMealBuffComponent
+		// 新种类 Fiery「烈酒暖身」体力恢复 x1.8、300 秒并
+		// 持续回暖体温（照发酵酿壮行口径，与壮行/振奋取 max
+		// 不叠乘）。腐败 0.1/游戏小时（烈酒耐储，
+		// LDFoodSpoilageComponent 已登记）。图标
+		// T_Icon_Spirits 已由 generate_item_icons.py 真生成
+		// （计数 109 -> 110 件，清单同步）——
+		FLDItemDef& Spirits = M.Add(TEXT("Spirits"),
+			MakeDef(TEXT("Spirits"), TEXT("烈酒"), ELDItemCategory::Consumable, 10, 0.5f, 0.f, 10.f, 20.f, true));
+		Spirits.Description = FText::FromString(
+			TEXT("蒸馏器精馏出的烈酒。喝下浑身发热：体力恢复大涨、体温回暖，寒夜赶路和连续战斗都撑得住。"));
+		Spirits.Quality = ELDItemQuality::Uncommon;
 		return M;
 	}();
 	return Defs;

@@ -35,7 +35,7 @@ const FLinearColor LockedText(0.450f, 0.425f, 0.360f, 1.0f);
 void SetFontSize(UTextBlock* Label, float Size)
 {
 	if (!Label) return;
-	FSlateFontInfo Font = Label->GetFont();
+	FSlateFontInfo Font = Label->Font;
 	Font.Size = Size;
 	Label->SetFont(Font);
 }

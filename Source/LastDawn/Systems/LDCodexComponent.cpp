@@ -1,4 +1,5 @@
 #include "Systems/LDCodexComponent.h"
+#include "GameFramework/Actor.h"
 #include "Engine/World.h"
 #include "Systems/LDInventoryComponent.h" // ImportState 对账查背包持有（物品真补发保留判据）
 #include "Systems/LDSaveSubsystem.h"

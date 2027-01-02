@@ -12,6 +12,7 @@
 #include "Systems/LDFoodSpoilageComponent.h" // ELDFoodFreshnessBand（快捷栏腐败标色委托签名）
 #include "Systems/LDItemTypes.h" // FLDItemAmount（夜袭奖励委托签名）
 #include "World/LDTripwireAlarm.h" // ALDTripwireAlarm（绊索委托签名/LocationLabel）
+#include "Combat/LDNightRaidManager.h" // FLDNightRaidReport（夜袭战报委托参数完整类型）
 #include "World/LDSnareTrap.h" // ALDSnareTrap/ELDSnareTriggerResult（触发 Toast）
 #include "World/LDWatchtower.h" // ALDWatchtower（警报委托签名/LocationLabel）
 
@@ -88,8 +89,6 @@ class ULDWeatherForecastComponent;
 class ALDRootCellar;
 class ULDMapExplorationComponent;
 class ALDDistressSignal;
-class ALDNightRaidManager;
-struct FLDNightRaidReport; // 夜袭战报委托参数（完整定义在 cpp include）
 class UBorder;
 class UButton;
 class UScrollBox;
@@ -1665,7 +1664,7 @@ private:
 	// （10 秒节流防边界进出刷屏）；均不打断战斗操作。
 	UFUNCTION() void HandleRadiationChanged(float RadiationValue, ELDRadiationStage Stage);
 	UFUNCTION() void HandleRadiationStageChanged(ELDRadiationStage OldStage, ELDRadiationStage NewStage);
-	UFUNCTION() void HandleRadiationZoneEntered(ALDRadiationZone* Zone, AActor* PlayerActor);
+	UFUNCTION() void HandleRadiationZoneEntered(AActor* ZoneActor, int32 IntensityLevel);
 	// 摩托事件：骑乘变化同步驾驶钮显隐；车侧消息（没油/报废/
 	// 低油量等）转 Toast。
 	UFUNCTION() void HandleMotorcycleMountedChanged(ALDMotorcycle* Motorcycle, AActor* Rider, bool bMounted);

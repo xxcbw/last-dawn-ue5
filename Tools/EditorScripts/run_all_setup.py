@@ -12,13 +12,13 @@ exec。顺序按依赖排：导入 -> 网格 LOD 装配 -> 蓝图 -> 关卡 -> �
                                  （与网格导入互不依赖，同属导入段；
                                  资产路径与 LDAudioManager 软引用
                                  约定一致，导入即生效）
-  3. import_item_icons.py        导入自制物品图标 107 件
+  3. import_item_icons.py        导入自制物品图标 110 件
                                  （Content/UI/Icons PNG ->
                                  /Game/UI/Icons/T_Icon_<ItemId>，
                                  背包/快捷栏经 LDItems::ResolveIcon
                                  按约定路径取图；与网格/音频同属
                                  导入段，蓝图/关卡前完成；任一 PNG
-                                 缺失整批中止，后置条件查 107 件资产）
+                                 缺失整批中止，后置条件查 110 件资产）
   4. setup_mesh_lods.py          CC0 导入 StaticMesh 移动端装配：
                                  按尺寸/面数分档 LOD 链（小件 2 级、
                                  大件 3 级、建筑 4 级，ScreenSize 按
@@ -128,6 +128,7 @@ options）；若第 1 步 glTF 无产出，先在编辑器确认 Interchange
 步骤计划，不 exec 子脚本），未在编辑器实跑。
 """
 
+import json
 import os
 
 try:
@@ -140,7 +141,7 @@ except ImportError:  # 本机无 UE 时只打印计划
 # ============================================================================
 RUN_IMPORT = True            # 1 素材导入（已导入可关，省扫描时间）
 RUN_AUDIO_IMPORT = True      # 2 音频导入（已导入可关）
-RUN_ICON_IMPORT = True       # 3 物品图标导入 107 件（已导入可关，
+RUN_ICON_IMPORT = True       # 3 物品图标导入 110 件（已导入可关，
                              #   但关掉后背包/快捷栏只剩分类色块/名称）
 RUN_MESH_LODS = True         # 4 导入网格 LOD/HLOD/碰撞装配（已装配可关，
                              #   但关掉后新导入网格只有 LodGroup 粗放设置）
@@ -207,7 +208,7 @@ EXPECTED_AUDIO = [
     "/Game/Audio/SFX/SC_ScarecrowRepaired",
     "/Game/Audio/UI/SC_UIError",
 ]
-# 物品图标 107 件（与 import_item_icons.py CATALOG 及 LDItemTypes.cpp
+# 物品图标 110 件（与 import_item_icons.py CATALOG 及 LDItemTypes.cpp
 # 内置默认表逐字一致，改一处同步三处；资产 /Game/UI/Icons/T_Icon_<ItemId>）
 EXPECTED_ICONS = [
     "/Game/UI/Icons/T_Icon_" + item_id for item_id in (
@@ -243,7 +244,8 @@ EXPECTED_ICONS = [
         "Clay", "ClayPot",
         "SilkThread", "SilkCloth", "MulberryLeaf",
         "LeatherSilkCap", "LeatherSilkJacket", "LeatherSilkPants",
-        "DyedCloth", "DyedSilk", "CamoJacket")
+        "DyedCloth", "DyedSilk", "CamoJacket",
+        "CamoCap", "CamoPants", "Spirits")
 ]
 EXPECTED_BUILDING_BLUEPRINTS = [
     "/Game/Building/Blueprints/BP_Build_Foundation",
@@ -445,7 +447,7 @@ def step_audio_import():
 
 def step_icon_import():
     # 已有脚本 exec 即自动跑、main 返回 bool 不返回 dict：成败看
-    # 后置条件（107 件图标资产齐全）。任一 PNG 缺失其内部整批中止、
+    # 后置条件（110 件图标资产齐全）。任一 PNG 缺失其内部整批中止、
     # 不导入任何一件，后置条件会把缺失资产逐件列出。
     exec_script("import_item_icons.py")
     missing = check_assets(EXPECTED_ICONS)
@@ -453,8 +455,8 @@ def step_icon_import():
         return False, ("导入后物品图标仍缺失：%s"
                        "（看 [LD-IconImport] 日志；PNG 缺失先跑 "
                        "Tools/generate_item_icons.py 补齐）" % missing), []
-    return True, "物品图标 107 件就位（计数看 [LD-IconImport] 汇总）", [
-        "PIE 目视背包格子与底中快捷栏图标：107 件应显示自制图标、"
+    return True, "物品图标 110 件就位（计数看 [LD-IconImport] 汇总）", [
+        "PIE 目视背包格子与底中快捷栏图标：110 件应显示自制图标、"
         "不再是分类色块；确认后可把 Content/UI/Icons 源 PNG 挪到"
         "工程外再打包（挪走后本步会整批报缺失，届时关 "
         "RUN_ICON_IMPORT）"]
@@ -796,6 +798,16 @@ def main():
     if result["ok"]:
         log("装配脚本全部跑完。注意：这不等于可打包——手动项做完、"
             "PIE 实测、烘焙/NavMesh 后再走 Docs/Packaging.md。")
+    # 哨兵 JSON：CI 不只 grep 汇总行，还校验本文件 ok/failed，
+    # 防日志截断或汇总行误读造成假绿。写失败只打日志不改结果。
+    try:
+        sentinel = os.path.join(unreal.Paths.project_dir(),
+                                "ci-setup-result.json")
+        with open(sentinel, "w", encoding="utf-8") as fh:
+            json.dump(result, fh, ensure_ascii=False, indent=2)
+        log("哨兵结果已写 %s（ok=%s）" % (sentinel, result["ok"]))
+    except Exception as exc:
+        log_error("哨兵结果写入失败：%s" % exc)
     return result
 
 

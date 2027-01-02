@@ -8,6 +8,10 @@
 #include "TimerManager.h" // FTimerHandle（攀爬期定时器）
 #include "World/LDWaterVolume.h" // ELDWadingDepth（涉水音效/坠落减伤）
 #include "World/LDCandleStand.h" // ELDCandleExtinguishReason（烛台点燃变化委托参数，v40）
+#include "Combat/LDCombatTypes.h" // FLDDamageInfo（受击脱离 UFUNCTION 参数，thunk 需完整类型）
+#include "World/LDCropPlot.h" // FLDCropHarvestResult（收获回调 UFUNCTION 以值传参）
+#include "World/LDLivestockPen.h" // FLDLivestockHarvestResult（同上）
+#include "World/LDFishingSpot.h" // FLDFishingCatchResult（同上）
 #include "LDPlayerCharacter.generated.h"
 
 class USpringArmComponent;
@@ -56,6 +60,7 @@ class ALDSearchlight;
 class ALDStorageChest;
 class ALDRootCellar;
 class ALDWeatherStation;
+class ALDRadioTower;
 class ALDSolarPanel;
 class ALDBatteryBank;
 class ALDWanderingTrader;
@@ -89,6 +94,7 @@ class ALDPottery;
 class ALDClayPot;
 class ALDSilkwormRack;
 class ALDDyeVat;
+class ALDStill;
 class ULDSeedPickerWidget;
 class ULDCandleFuelWidget;
 class ALDCompostBin;
@@ -889,6 +895,7 @@ private:
 	// 染色丝绸满包不吞）> 投料（布料批优先、无布料走丝绸批，
 	// 原子扣料失败全退）> 状态 Toast。
 	UFUNCTION() void HandleDyeVatInteractRequested(ALDDyeVat* DyeVat, AActor* Interactor);
+	UFUNCTION() void HandleStillInteractRequested(ALDStill* Still, AActor* Interactor);
 	// 堆肥箱接线（v39）：Interact 命中堆肥箱时先绑交互请求
 	// 再调 Bin->Interact；处理按 GetSuggestedInteractAction
 	// 分因分发（取肥满包留箱不吞、投料按易腐优先序选一件
@@ -990,6 +997,10 @@ private:
 	// 时反馈文案转 Toast+PlayUIError（同温室口径）。
 	void InteractWeatherStation(ALDWeatherStation* Station);
 	UFUNCTION() void HandleWeatherStationForecastViewRequested(ALDWeatherStation* Station, AActor* Interactor, FText Summary);
+	// 信号塔接线（v50）：同气象站口径，未破损查看状态摘要
+	// 转单槽 Toast，破损修理委托归建造组件
+	void InteractRadioTower(ALDRadioTower* Tower);
+	UFUNCTION() void HandleRadioTowerStatusViewRequested(ALDRadioTower* Tower, AActor* Interactor, FText Summary);
 	// 太阳能板接线（v37）：Interact 命中（射线/近距兜底）先绑
 	// 查看请求再调 Panel->Interact；未破损出力摘要经
 	// HandleSolarPanelOutputViewRequested 转单槽 Toast Normal，
@@ -1128,7 +1139,8 @@ private:
 	// 护甲表现件（构造时建好、默认隐藏）：与下面四个平行数组同序
 	// ——所属槽下标（0头/1身/2腿；防辐射服专属件恒 1，由 Body
 	// 槽穿戴驱动）、染色明暗系数、件类别（0通用/1废铁专属/
-	// 2防辐射服专属/3防辐射服暗件，见 .cpp 常量）、基础形
+	// 2防辐射服专属/3防辐射服暗件/4皮革专属/5迷彩专属，
+	// 见 .cpp 常量）、基础形
 	// （0 Cube/1 Sphere/2 Cylinder）。
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> ArmorVisualPieces;
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> ArmorVisualMaterials;

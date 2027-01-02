@@ -51,6 +51,8 @@
 #include "World/LDClayPot.h" // FLDClayPotSaveData（陶罐容器，v47）
 #include "World/LDSilkwormRack.h" // FLDSilkwormRackSaveData（蚕架，v48）
 #include "World/LDDyeVat.h" // FLDDyeVatSaveData（染坊，v49）
+#include "World/LDRadioTower.h" // FLDRadioTowerSaveData（信号塔，v50）
+#include "World/LDStill.h" // FLDStillSaveData（蒸馏器，v51）
 #include "LDSystemSaveData.generated.h"
 
 // ============================================================================
@@ -666,6 +668,18 @@ struct LASTDAWN_API FLDWorldSaveData
 	// 预置座兜底，离线染色不结算。空缸同样入档。旧档 <49
 	// 整段跳过。口径见 Docs/DyeVat.md。
 	UPROPERTY() TArray<FLDDyeVatSaveData> DyeVats; // v49，见上
+	// 信号塔（v50 新增）：至多一座按 TowerId 对号恢复开关
+	// （自建座派生 RadioTower_Built_<X>_<Y>，关卡不预置）；
+	// 位置/耐久走建造记录、Health 仅手工座兜底，通电态不
+	// 入档读档现算。旧档 <50 整段跳过。口径见
+	// Docs/RadioTower.md。
+	UPROPERTY() TArray<FLDRadioTowerSaveData> RadioTowers; // v50，见上
+	// 蒸馏器（v51 新增）：每座一条按 StillId 对号恢复在蒸
+	// 本批/剩余秒数/排队批次/成品仓烈酒（自建座派生
+	// Still_Built_<X>_<Y>）；位置/朝向走建造记录、Health
+	// 仅预置座兜底，离线蒸馏不结算。空器同样入档。旧档
+	// <51 整段跳过。口径见 Docs/Still.md。
+	UPROPERTY() TArray<FLDStillSaveData> Stills; // v51，见上
 };
 
 USTRUCT(BlueprintType)

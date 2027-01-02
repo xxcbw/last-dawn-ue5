@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "UObject/SoftObjectPtr.h"
 #include "GameFramework/Actor.h"
 #include "TimerManager.h"
 #include "LDFlare.generated.h"

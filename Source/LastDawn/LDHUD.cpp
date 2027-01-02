@@ -31,10 +31,22 @@ void ALDHUD::BeginPlay()
 	}
 }
 
+static void DrawTileItem(UCanvas* Canvas, const FVector2D& Pos,
+	const FVector2D& Size, const FLinearColor& Color)
+{
+	// UCanvas::DrawTile 是贴图版重载；纯色块走 FCanvasTileItem +
+	// DrawItem（收非 const 左值，临时对象传不进去，须先命名）。
+	FCanvasTileItem Item(Pos, Size, Color);
+	Item.BlendMode = SE_BLEND_Translucent;
+	Canvas->DrawItem(Item);
+}
+
 static void DrawBar(UCanvas* Canvas, float X, float Y, float W, float H, float Ratio, const FLinearColor& Color)
 {
-	Canvas->DrawTile(FCanvasTileItem(FVector2D(X, Y), FVector2D(W, H), FLinearColor(0.f, 0.f, 0.f, 0.45f)));
-	Canvas->DrawTile(FCanvasTileItem(FVector2D(X, Y), FVector2D(W * FMath::Clamp(Ratio, 0.f, 1.f), H), Color));
+	DrawTileItem(Canvas, FVector2D(X, Y), FVector2D(W, H),
+		FLinearColor(0.f, 0.f, 0.f, 0.45f));
+	DrawTileItem(Canvas, FVector2D(X, Y),
+		FVector2D(W * FMath::Clamp(Ratio, 0.f, 1.f), H), Color);
 }
 
 void ALDHUD::DrawHUD()
@@ -59,13 +71,13 @@ void ALDHUD::DrawHUD()
 	const float BarW = Slot * 8.f;
 	for (int32 i = 0; i < 8; ++i)
 	{
-		Canvas->DrawTile(FCanvasTileItem(
+		DrawTileItem(Canvas,
 			FVector2D((W - BarW) * 0.5f + i * Slot, H - Slot - 18.f),
 			FVector2D(Slot - 6.f, Slot - 6.f),
-			FLinearColor(0.f, 0.f, 0.f, 0.4f)));
+			FLinearColor(0.f, 0.f, 0.f, 0.4f));
 	}
 
 	// 战斗按钮区占位（右下常驻）：攻击大钮 + 跳跃/疾跑/采集小钮
-	Canvas->DrawTile(FCanvasTileItem(FVector2D(W - 190.f, H - 210.f), FVector2D(150.f, 150.f), FLinearColor(0.7f, 0.2f, 0.2f, 0.35f)));
-	Canvas->DrawTile(FCanvasTileItem(FVector2D(W - 330.f, H - 170.f), FVector2D(100.f, 100.f), FLinearColor(1.f, 1.f, 1.f, 0.2f)));
+	DrawTileItem(Canvas, FVector2D(W - 190.f, H - 210.f), FVector2D(150.f, 150.f), FLinearColor(0.7f, 0.2f, 0.2f, 0.35f));
+	DrawTileItem(Canvas, FVector2D(W - 330.f, H - 170.f), FVector2D(100.f, 100.f), FLinearColor(1.f, 1.f, 1.f, 0.2f));
 }

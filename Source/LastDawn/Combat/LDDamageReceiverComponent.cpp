@@ -486,7 +486,7 @@ void ULDDamageReceiverComponent::SpawnLoot()
 			: Rolled;
 		if (Amount <= 0) continue;
 		// 掉落散布在尸体周围小范围，避免叠成一坨
-		const FVector Offset(FMath::RandRange(-70.f, 70.f), FMath::RandRange(-70.f, 70.f), 40.f);
+		const FVector Offset(FMath::FRandRange(-70.f, 70.f), FMath::FRandRange(-70.f, 70.f), 40.f);
 		const FTransform Transform(FRotator::ZeroRotator, Origin + Offset);
 		AActor* Actor = ObjectPool ? ObjectPool->Acquire(LootDropClass, Transform)
 		                           : GetWorld()->SpawnActor<AActor>(LootDropClass, Transform);

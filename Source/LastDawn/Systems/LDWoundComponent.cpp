@@ -1,4 +1,5 @@
 #include "Systems/LDWoundComponent.h"
+#include "GameFramework/Actor.h"
 #include "LDSurvivalComponent.h"
 #include "Systems/LDEquipmentComponent.h"
 #include "Systems/LDDifficultySettings.h"

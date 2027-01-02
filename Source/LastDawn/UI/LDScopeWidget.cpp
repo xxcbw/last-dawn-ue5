@@ -31,9 +31,9 @@ namespace
 	const FLinearColor ReticleColor(0.015f, 0.015f, 0.015f, 0.92f);
 	const FLinearColor ReticleUnderlayColor(0.850f, 0.800f, 0.680f, 0.30f);
 
-	TArray<FVector2D> CirclePoints(const FVector2D& Center, float Radius, int32 Segments)
+	TArray<FVector2f> CirclePoints(const FVector2D& Center, float Radius, int32 Segments)
 	{
-		TArray<FVector2D> Points;
+		TArray<FVector2f> Points;
 		Points.Reserve(Segments + 1);
 		for (int32 Index = 0; Index <= Segments; ++Index)
 		{
@@ -48,7 +48,7 @@ namespace
 		const FPaintGeometry& PaintGeometry, const FVector2D& From,
 		const FVector2D& To, const FLinearColor& Color, float Thickness)
 	{
-		const TArray<FVector2D> Line = { From, To };
+		const TArray<FVector2f> Line = { From, To };
 		FSlateDrawElement::MakeLines(OutDrawElements, LayerId, PaintGeometry,
 			Line, ESlateDrawEffect::None, Color, true, Thickness);
 	}
@@ -67,7 +67,7 @@ namespace
 	void ApplyFontSize(UTextBlock* Text, float Size)
 	{
 		if (!Text || Size <= 0.f) return;
-		FSlateFontInfo Font = Text->GetFont();
+		FSlateFontInfo Font = Text->Font;
 		Font.Size = Size;
 		Text->SetFont(Font);
 	}

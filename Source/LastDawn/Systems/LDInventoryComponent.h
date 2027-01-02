@@ -28,9 +28,9 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnLDItemDiscarded, FName, ItemId, 
 // - 与旧 ALDPlayerCharacter.Inventory(TMap) 双向桥接，旧采集/建造代码不改也能跑：
 //   集成时把旧 AddResource/SpendResource 转发到本组件即可（见 Systems/README.md）。
 // ============================================================================
-UCLASS(ClassGroup = (LastDawn), meta = (BlueprintSpawnableComponent))
 class ULDFoodSpoilageComponent;
 
+UCLASS(ClassGroup = (LastDawn), meta = (BlueprintSpawnableComponent))
 class LASTDAWN_API ULDInventoryComponent : public UActorComponent, public ILDSystemSerializable
 {
 	GENERATED_BODY()

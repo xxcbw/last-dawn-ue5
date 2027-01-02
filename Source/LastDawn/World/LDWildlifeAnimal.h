@@ -301,8 +301,10 @@ public:
 	ELDWildlifeSpecies GetSpecies() const { return Species; }
 	UFUNCTION(BlueprintPure, Category = "Wildlife")
 	ELDWildlifeState GetState() const { return State; }
+	// 定义在 cpp：Survival 的 ULDSurvivalComponent 在本头只有
+	// 前置声明，内联解引用是不完整类型错误（IWYU）
 	UFUNCTION(BlueprintPure, Category = "Wildlife")
-	bool IsAlive() const { return State != ELDWildlifeState::Dead && Survival && Survival->IsAlive(); }
+	bool IsAlive() const;
 	UFUNCTION(BlueprintPure, Category = "Wildlife")
 	bool IsDormant() const { return bDormant; }
 	UFUNCTION(BlueprintPure, Category = "Wildlife")

@@ -92,6 +92,21 @@ const TMap<FName, FLDArmorDef>& ULDEquipmentComponent::DefaultArmorDefs()
 		// 主角装备变更时经 ULDStealthComponent 装备修正口
 		// 写 0.85（脱下恢复 1.0），见 Docs/DyeVat.md）——
 		Add(TEXT("CamoJacket"),      ELDArmorSlot::Body, 8.5f, 100.f);
+		// —— 迷彩帽/迷彩裤（CamoCap/CamoPants，2027-01-02
+		// 迷彩套装批，与迷彩外套凑整套，见 Docs/CamoSet.md）：
+		// 帽 Head 防御 5.5/耐久 80 介于布帽 4/60 与皮帽
+		// 6/90 之间；裤 Legs 防御 6.5/耐久 88 为布长裤
+		// 5/70 与皮裤 8/105 的中点附近。整套总防御
+		// 5.5+8.5+6.5=20.5，介于布衣套 16 与皮革套 24
+		// 之间（减伤约 25%）。隐蔽倍率帽 x0.93/裤 x0.92
+		// 与外套 x0.85 连乘钳下限 0.65（整套约 0.727），
+		// 主角装备变更事件重算写潜行组件装备修正口；
+		// FLDArmorDef 无隐蔽字段，不在此表编数值。配方
+		// 工作台吃迷彩布 DyedCloth+Fiber 见
+		// LDCraftingComponent。已穿随现有装备存档按
+		// ItemId+耐久落盘，不升存档版本——
+		Add(TEXT("CamoCap"),         ELDArmorSlot::Head, 5.5f, 80.f);
+		Add(TEXT("CamoPants"),       ELDArmorSlot::Legs, 6.5f, 88.f);
 		return M;
 	}();
 	return Defs;

@@ -22,6 +22,7 @@
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/Image.h"
+#include "Engine/Texture2D.h" // UTexture2D（物品图标）
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
 #include "Components/PanelWidget.h"
@@ -45,7 +46,7 @@ constexpr float TargetButtonHeight = 88.f;
 void SetFontSize(UTextBlock* Label, float Size)
 {
 	if (!Label) return;
-	FSlateFontInfo Font = Label->GetFont();
+	FSlateFontInfo Font = Label->Font;
 	Font.Size = Size;
 	Label->SetFont(Font);
 }
@@ -482,22 +483,22 @@ void ULDBackpackWidget::BuildFallbackIfNeeded()
 	AddDetailRow(WeaponRow.Get(), false, 12.f);
 	// 丢弃行：两钮并排各占半宽（详情宽 400、单钮约 194，触屏够大；
 	// 仍在面板中部，不压右下战斗区与底部物品栏）
-	UHorizontalBox* DiscardRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+	UHorizontalBox* DiscardRowBox = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 	BtnDiscardOne = MakeButton(WidgetTree, TEXT("BtnDiscardOne"), TEXT("丢弃1个"), 32.f);
 	BtnDiscardAll = MakeButton(WidgetTree, TEXT("BtnDiscardAll"), TEXT("丢弃全部"), 32.f);
-	if (UHorizontalBoxSlot* S = DiscardRow->AddChildToHorizontalBox(
+	if (UHorizontalBoxSlot* S = DiscardRowBox->AddChildToHorizontalBox(
 		WrapSize(WidgetTree, BtnDiscardOne.Get(), 0.f, TargetButtonHeight)))
 	{
 		S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	}
-	if (UHorizontalBoxSlot* S = DiscardRow->AddChildToHorizontalBox(
+	if (UHorizontalBoxSlot* S = DiscardRowBox->AddChildToHorizontalBox(
 		WrapSize(WidgetTree, BtnDiscardAll.Get(), 0.f, TargetButtonHeight)))
 	{
 		S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 		S->SetPadding(FMargin(12.f, 0.f, 0.f, 0.f));
 	}
-	this->DiscardRow = DiscardRow;
-	AddDetailRow(DiscardRow, false, 12.f);
+	DiscardRow = DiscardRowBox;
+	AddDetailRow(DiscardRowBox, false, 12.f);
 	// 拆分行：与丢弃行同高（88），详情正文区为 Fill 自行收缩，
 	// 面板总高与落位不变，不压右下战斗区与底部物品栏。点按打开
 	// 数量选择器（默认一半），不再直接拆。

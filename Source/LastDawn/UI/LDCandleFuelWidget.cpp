@@ -1,5 +1,6 @@
 #include "UI/LDCandleFuelWidget.h"
 #include "Styling/SlateColor.h"
+#include "Styling/SlateTypes.h" // FSlateFontInfo（字号）
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
@@ -25,7 +26,7 @@ constexpr float ActionButtonHeight = 112.f; // 点燃/熄灭 + 关闭行
 void SetFontSize(UTextBlock* Label, float Size)
 {
 	if (!Label) return;
-	FSlateFontInfo Font = Label->GetFont();
+	FSlateFontInfo Font = Label->Font;
 	Font.Size = Size;
 	Label->SetFont(Font);
 }

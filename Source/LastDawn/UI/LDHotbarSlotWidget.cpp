@@ -44,7 +44,7 @@ void ULDHotbarSlotWidget::NativeConstruct()
 		FreshnessText->SetJustification(ETextJustify::Left);
 		// 格宽 116（窄屏 96）：20 号「不新鲜」三字约 60 宽放得下，
 		// 不压右上数量角标。
-		FSlateFontInfo FreshnessFont = FreshnessText->GetFont();
+		FSlateFontInfo FreshnessFont = FreshnessText->Font;
 		FreshnessFont.Size = 20.f;
 		FreshnessText->SetFont(FreshnessFont);
 		FreshnessText->SetVisibility(ESlateVisibility::Collapsed);

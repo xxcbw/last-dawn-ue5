@@ -1,4 +1,5 @@
 #include "Systems/LDFoodSpoilageComponent.h"
+#include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "Kismet/GameplayStatics.h"
 #include "LDDayNightCycle.h"
@@ -125,6 +126,7 @@ const TArray<FLDFoodSpoilageDef>& ULDFoodSpoilageComponent::DefaultTable()
 		MakeSpoilageDef(TEXT("HerbTea"),    1.0f),        // 草药茶（煮好的茶放久也馊）
 		MakeSpoilageDef(TEXT("Food"),       0.5f),        // 食料（耐储口粮，极慢）
 		MakeSpoilageDef(TEXT("FermentedBrew"), 0.3f),     // 发酵酿（发酵酒耐储，慢于食料）
+		MakeSpoilageDef(TEXT("Spirits"), 0.1f),          // 烈酒（精馏耐储，慢于发酵酿）
 		MakeSpoilageDef(TEXT("DriedMeat"),  0.1f),        // 肉干（干粮档上限，约31天才入腐败档；非生食）
 		MakeSpoilageDef(TEXT("DriedFish"),  0.1f),        // 鱼干（同肉干口径；非生食）
 		MakeSpoilageDef(TEXT("Honey"),      0.05f),       // 蜂蜜（天然抗腐，干粮档下限；蜂蜡非食物不登记）

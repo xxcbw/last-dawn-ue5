@@ -1,4 +1,5 @@
 #include "Systems/LDInfectionComponent.h"
+#include "GameFramework/Actor.h"
 #include "LDSurvivalComponent.h"
 #include "TimerManager.h"
 #include "Engine/World.h"

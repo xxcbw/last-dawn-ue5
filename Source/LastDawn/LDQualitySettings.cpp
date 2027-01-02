@@ -225,6 +225,16 @@ struct FTierBaseline
 	int32 ViewDistanceQuality;
 	int32 EffectsQuality;
 	int32 FoliageQuality;
+	// sg.* 完整封顶表：此前只写上面四项，阴影/抗锯齿/后处理/
+	// GI/反射/着色实际跑引擎 AndroidScalability 默认值，均衡档
+	// 可能在这些项上跑高档，与 60 帧不烫口径脱节。补全后三档
+	// 全部由本表决定（纯封顶，不增加功耗）。
+	int32 ShadowQuality;
+	int32 AntiAliasingQuality;
+	int32 PostProcessQuality;
+	int32 GlobalIlluminationQuality;
+	int32 ReflectionQuality;
+	int32 ShadingQuality;
 };
 
 FTierBaseline GetBaseline(ELDQualityTier Tier)
@@ -233,16 +243,18 @@ FTierBaseline GetBaseline(ELDQualityTier Tier)
 	{
 	case ELDQualityTier::Smooth:
 		// 约 1386x640 ~ 1600x720（原生 50%~58%），60 帧优先，烘焙光
-		return { 58.f, 50.f, true, 1024, 0, 2, 1, 1, 1 };
+		return { 58.f, 50.f, true, 1024, 0, 2, 1, 1, 1, 1, 1, 1, 0, 0, 1 };
 	case ELDQualityTier::Extreme:
 		// 手动极致档：原生 2772x1280、阴影 4096、Lumen 实验（Vulkan），
 		// 接受掉帧发烫；平时关动态分辨率，真过热时热降级会临时打开保命
-		return { 100.f, 100.f, false, 4096, 1, 3, 3, 3, 3 };
+		return { 100.f, 100.f, false, 4096, 1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3 };
 	case ELDQualityTier::Balanced:
 	default:
 		// 默认档：动态 1920x864 ~ 2218x1024（69%~80%），近景 2K、阴影 2048，
-		// 烘焙全局光 + 动态太阳，目标 60 帧不烫
-		return { 80.f, 69.f, true, 2048, 1, 3, 2, 2, 2 };
+		// 烘焙全局光 + 动态太阳，目标 60 帧不烫。体积雾关：移动前向
+		// 渲染里最重的全屏项之一，末世尘霾靠指数高度雾已成立；
+		// 体积雾只留手动极致档。
+		return { 80.f, 69.f, true, 2048, 0, 3, 2, 2, 2, 2, 2, 2, 1, 1, 2 };
 	}
 }
 
@@ -250,7 +262,12 @@ void ApplyBaseline(ELDQualityTier Tier)
 {
 	const FTierBaseline B = GetBaseline(Tier);
 	SetCVar(TEXT("r.ScreenPercentage"), B.ScreenPct);
-	SetCVarInt(TEXT("r.DynamicRes.OperationMode"), B.bDynamicRes ? 1 : 0);
+	// OperationMode=2 才是无条件开启；=1 是"按 GameUserSettings
+	// 决定"，工程从未打开 bUseDynamicResolution，写 1 等于动态
+	// 分辨率没开（固定跑上限、热降级压下限无效）。帧预算 15.5ms
+	// 给 60 帧留余量。
+	SetCVarInt(TEXT("r.DynamicRes.OperationMode"), B.bDynamicRes ? 2 : 0);
+	SetCVar(TEXT("r.DynamicRes.FrameTimeBudget"), 15.5f);
 	SetCVar(TEXT("r.DynamicRes.MinScreenPercentage"), B.MinPct);
 	SetCVar(TEXT("r.DynamicRes.MaxScreenPercentage"), B.ScreenPct);
 	SetCVarInt(TEXT("r.Shadow.MaxResolution"), B.ShadowMaxRes);
@@ -262,6 +279,13 @@ void ApplyBaseline(ELDQualityTier Tier)
 	SetCVarInt(TEXT("sg.ViewDistanceQuality"), B.ViewDistanceQuality);
 	SetCVarInt(TEXT("sg.EffectsQuality"), B.EffectsQuality);
 	SetCVarInt(TEXT("sg.FoliageQuality"), B.FoliageQuality);
+	SetCVarInt(TEXT("sg.ShadowQuality"), B.ShadowQuality);
+	SetCVarInt(TEXT("sg.AntiAliasingQuality"), B.AntiAliasingQuality);
+	SetCVarInt(TEXT("sg.PostProcessQuality"), B.PostProcessQuality);
+	SetCVarInt(TEXT("sg.GlobalIlluminationQuality"),
+		B.GlobalIlluminationQuality);
+	SetCVarInt(TEXT("sg.ReflectionQuality"), B.ReflectionQuality);
+	SetCVarInt(TEXT("sg.ShadingQuality"), B.ShadingQuality);
 	SetCVarInt(TEXT("t.MaxFPS"), 60);
 }
 
@@ -278,7 +302,7 @@ void ApplyThermalOverlay(int32 Step)
 
 	// 1 级：分辨率先行。极致档平时关动态分辨率，过热时临时打开保命，
 	// 凉下来 Step=0 自动恢复原生（玩家手动选极致的意愿不被永久改掉）
-	SetCVarInt(TEXT("r.DynamicRes.OperationMode"), 1);
+	SetCVarInt(TEXT("r.DynamicRes.OperationMode"), 2); // 无条件开，理由见 ApplyBaseline
 	const float MinPct = (GCurrentTier == ELDQualityTier::Extreme)
 		? 85.f
 		: FMath::Max(B.MinPct - 8.f, 40.f);
@@ -288,6 +312,14 @@ void ApplyThermalOverlay(int32 Step)
 	{
 		SetCVarInt(TEXT("r.Shadow.MaxResolution"), FMath::Max(B.ShadowMaxRes / 2, 512));
 		SetCVarInt(TEXT("r.VolumetricFog"), 0);
+		// 阴影/后处理各降一档；GI 强制关（极致档 Lumen 实验
+		// 过热必须能降掉最重的一项，凉后回基线自动恢复）。
+		SetCVarInt(TEXT("sg.ShadowQuality"),
+			FMath::Max(B.ShadowQuality - 1, 0));
+		SetCVarInt(TEXT("sg.PostProcessQuality"),
+			FMath::Max(B.PostProcessQuality - 1, 0));
+		SetCVarInt(TEXT("r.DynamicGlobalIlluminationMethod"), 0);
+		SetCVarInt(TEXT("sg.GlobalIlluminationQuality"), 0);
 	}
 	if (Step >= 3)
 	{

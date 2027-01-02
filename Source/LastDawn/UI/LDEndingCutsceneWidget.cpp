@@ -8,6 +8,7 @@
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "Styling/SlateColor.h"
+#include "Styling/SlateTypes.h" // FSlateFontInfo（字号）
 #include "UI/LDUICommon.h"
 
 namespace
@@ -16,7 +17,7 @@ namespace
 
 	void SetFontSize(UTextBlock* Label, float Size)
 	{
-		FSlateFontInfo Font = Label->GetFont();
+		FSlateFontInfo Font = Label->Font;
 		Font.Size = Size;
 		Label->SetFont(Font);
 	}

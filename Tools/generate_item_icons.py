@@ -2,7 +2,7 @@
 """
 《最后曙光 LAST DAWN》物品图标生成器（自制素材，无授权问题）
 ==============================================================
-用系统 python3 + PIL 本地程序化绘制 107 件物品图标，输出到
+用系统 python3 + PIL 本地程序化绘制 110 件物品图标，输出到
 Content/UI/Icons/T_Icon_<ItemId>.png（256x256、透明底）。
 风格：末世灰黄低饱和、深褐描边、简单可辨识剪影，不用鲜艳网游色；
 与 Docs/ArtDirection.md 及 LDUICommon.h 的 LDUIColors 口径一致。
@@ -2094,6 +2094,62 @@ def draw_camo_jacket(img, d):
          CAMO_D, width=s(3))                                     # 领口
 
 
+def draw_camo_cap(img, d):
+    # 迷彩帽：布帽剪影染灰绿迷彩 + 前伸帽檐（与布帽/皮帽
+    # 靠迷彩斑块+帽檐区分；低饱和）
+    d.pieslice([s(52), s(66), s(204), s(218)], 180, 360, fill=CAMO,
+               outline=INK, width=W)
+    _camo_patches(d, [(96, 104, 20), (160, 96, 16), (128, 128, 14)])
+    rrect(d, [s(40), s(138), s(216), s(166)], s(12), CAMO_D)    # 帽带
+    rrect(d, [s(96), s(158), s(224), s(182)], s(10), CAMO_D)    # 帽檐
+    line(d, [(s(128), s(70)), (s(128), s(140))], CAMO_D, s(4))
+    line(d, [(s(84), s(92)), (s(96), s(140))], CAMO_D, s(4))
+    line(d, [(s(172), s(92)), (s(160), s(140))], CAMO_D, s(4))
+    ellipse(d, [s(116), s(56), s(140), s(80)], CAMO_D)          # 帽顶钮
+    poly(d, [(s(58), s(162)), (s(92), s(162)), (s(88), s(206)),
+             (s(62), s(200))], CAMO, width=s(4))                # 护耳片
+    _camo_patches(d, [(74, 184, 11)])
+
+
+def draw_camo_pants(img, d):
+    # 迷彩裤：布长裤剪影染灰绿迷彩 + 双膝贴片（与布长裤/
+    # 皮裤靠迷彩斑块区分；低饱和）
+    poly(d, [(s(76), s(44)), (s(180), s(44)), (s(188), s(216)),
+             (s(140), s(216)), (s(128), s(118)), (s(116), s(216)),
+             (s(68), s(216))], CAMO)
+    _camo_patches(d, [(104, 104, 18), (158, 96, 15), (92, 188, 14),
+                      (164, 192, 14)])
+    rrect(d, [s(76), s(44), s(180), s(76)], s(6), CAMO_D)       # 裤腰
+    line(d, [(s(128), s(76)), (s(128), s(118))], CAMO_D, s(4))
+    for (x0, x1) in [(82, 112), (144, 174)]:                    # 膝贴片
+        rrect(d, [s(x0), s(138), s(x1), s(176)], s(6), CAMO_D,
+              width=s(3))
+    line(d, [(s(72), s(200)), (s(114), s(200))], CAMO_D, s(4))  # 裤脚缝
+    line(d, [(s(142), s(200)), (s(186), s(200))], CAMO_D, s(4))
+
+
+def draw_spirits(img, d):
+    # 烈酒：细长玻璃瓶（清亮琥珀酒液+锈红酒标+火焰标记），
+    # 与发酵酿陶瓶（浊酿气泡+麻绳）区分（高瓶形+酒标）
+    rrect(d, [s(112), s(24), s(144), s(56)], s(6), WOOD_L)       # 木塞
+    line(d, [(s(112), s(40)), (s(144), s(40))], WOOD_D, s(4))
+    poly(d, [(s(110), s(54)), (s(146), s(54)), (s(146), s(96)),
+             (s(178), s(132)), (s(178), s(222)), (s(78), s(222)),
+             (s(78), s(132)), (s(110), s(96))],
+         (172, 168, 150, 255))                                    # 玻璃瓶身
+    poly(d, [(s(86), s(140)), (s(170), s(140)), (s(170), s(214)),
+             (s(86), s(214))], AMBER, width=s(4))                 # 清亮酒液
+    line(d, [(s(86), s(140)), (s(170), s(140))],
+         (196, 148, 84, 255), s(5))                               # 酒液面
+    rrect(d, [s(96), s(156), s(160), s(200)], s(4), PAPER,
+          outline=INK, width=s(3))                                # 酒标
+    poly(d, [(s(128), s(162)), (s(142), s(182)), (s(136), s(194)),
+             (s(120), s(194)), (s(114), s(182))], FLAME,
+         width=s(3))                                              # 火焰标记
+    line(d, [(s(94), s(116)), (s(94), s(206))],
+         (222, 216, 196, 255), s(6))                              # 瓶身高光
+
+
 DRAWERS = {
     "Wood": draw_wood, "Stone": draw_stone, "Scrap": draw_scrap,
     "Fiber": draw_fiber, "Herb": draw_herb, "Plank": draw_plank,
@@ -2205,6 +2261,11 @@ DRAWERS = {
     # 计数同步由主线统一处理）
     "DyedCloth": draw_dyed_cloth, "DyedSilk": draw_dyed_silk,
     "CamoJacket": draw_camo_jacket,
+    # 迷彩帽/迷彩裤 2（2027-01-02 迷彩套装批补齐，默认表
+    # 109 件齐全）
+    "CamoCap": draw_camo_cap, "CamoPants": draw_camo_pants,
+    # 烈酒 1（2027-01-02 蒸馏器批补齐，默认表 110 件齐全）
+    "Spirits": draw_spirits,
 }
 
 

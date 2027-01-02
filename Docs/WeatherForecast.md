@@ -72,7 +72,7 @@
 
 ## 5. 准确率机制（气象站接口）
 
-- `ELDForecastAccuracyTier`：`Rough`（默认，无气象站）区间半宽 ±15 个百分点；`Standard`（有气象站）±8；`Precise`（升级气象站）±3。区间上下限取整到 5 的倍数（如冬季寒潮 24%：Rough「约 5%~40%」、Standard「约 15%~35%」、Precise「约 20%~30%」）。
+- `ELDForecastAccuracyTier`：`Rough`（默认，无气象站）区间半宽 ±15 个百分点；`Standard`（气象站完好）±8；`Precise`（气象站+信号塔双完好通电，v50）±4（原预留 ±3 本批改 ±4 发放，见 Docs/RadioTower.md）。只有信号塔无气象站仍 Rough。区间上下限取整到 5 的倍数（如冬季寒潮 24%：Rough「约 5%~40%」、Standard「约 15%~35%」、Precise「约 20%~30%」）。
 - 接口：`SetForecastAccuracyTier(Tier)` / `GetForecastAccuracyTier()`。主线在气象站建成/拆除/读档恢复时注入档位；改档静默重算区间、不补发 Toast。**建造件本体不在本组件**，不查建筑、不占建造表。
 - 档位只收窄措辞，不改概率本身：概率由调度参数决定，气象站不能让事件更可能发生，只能让预报说得更准。确定事件（血月）与被守卫挡的事件不给区间，与档位无关。
 
