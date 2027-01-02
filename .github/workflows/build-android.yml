@@ -81,6 +81,25 @@ jobs:
             df -h /
           } | tee ci-logs/host-info.txt
 
+      # 便宜的检查放最前面：Secrets 缺失、run_setup=false 但无装配
+      # 产物，都在还原分片/拉 40GB 镜像之前失败，别白跑数小时。
+      - name: 前置守卫（Secrets 存在性 + run_setup 陷阱）
+        timeout-minutes: 5
+        env:
+          RUN_SETUP: ${{ inputs.run_setup }}
+          GHCR_USERNAME: ${{ secrets.GHCR_USERNAME }}
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+        run: |
+          if [ -z "$GHCR_USERNAME" ] || [ -z "$GHCR_TOKEN" ]; then
+            echo "::error::缺少 Secrets GHCR_USERNAME / GHCR_TOKEN，见 Docs/GitHubActionsBuild.md"
+            exit 1
+          fi
+          if [ "$RUN_SETUP" = "false" ] && [ ! -f Content/Maps/L_Main.umap ]; then
+            echo "::error::run_setup=false 但仓库无 Content/Maps/L_Main.umap（装配产物未提交回仓库），Cook 必缺默认图；请开 run_setup 重跑"
+            exit 1
+          fi
+          echo "前置守卫通过"
+
       # 二进制素材（Content/ 下 FBX/GLB/PNG/OGG 等约 130MiB）无法经连接器
       # 快照直接推送，仓库里以 ci-assets/assets.tar.xz.b64.partNN 分片存放
       # （生成脚本 Tools/Packaging/make_github_shards.py，方案见
@@ -100,6 +119,12 @@ jobs:
           echo "二进制素材还原完成：Content/ 文件数 $(find Content -type f | wc -l)"
           du -sh Content
           df -h / | tee -a ci-logs/host-info.txt
+
+      - name: 工程预检（拉镜像前拦工程自相矛盾）
+        timeout-minutes: 10
+        run: |
+          python3 Tools/Packaging/preflight_project.py 2>&1 | tee ci-logs/preflight.log
+          grep -q "FAIL 0" ci-logs/preflight.log || { echo "::error::预检有 FAIL，看 ci-logs/preflight.log"; exit 1; }
 
       - name: 清磁盘腾空间（删 runner 预装的大件，安卓工具链稍后在容器内重装）
         timeout-minutes: 15
@@ -133,6 +158,26 @@ jobs:
             | tee -a ci-logs/host-info.txt || true
           df -h / | tee -a ci-logs/host-info.txt
 
+      # 镜像探针：官方容器矩阵称安卓交叉编译不支持（可能滞后），
+      # 拉完立刻 2 分钟验证安卓平台/插件目录，缺失立即停，
+      # 不要装工具链+编译+装配数小时后才在 UAT 暴露。
+      - name: 镜像探针（安卓平台与插件目录）
+        timeout-minutes: 10
+        run: |
+          docker run --rm --entrypoint /bin/bash "$UE_IMAGE" -lc '
+            ENGINE=/home/ue4/UnrealEngine
+            echo "--- Engine/Platforms ---"; ls "$ENGINE/Engine/Platforms" || true
+            echo "--- Engine/Build ---"; ls "$ENGINE/Engine/Build" || true
+            echo "--- Plugins (key) ---"
+            ls "$ENGINE/Engine/Plugins" 2>/dev/null | head -n 50 || true
+            fail=0
+            for d in Engine/Platforms/Android Engine/Build/Android; do
+              if [ -d "$ENGINE/$d" ]; then echo "OK $d"; else echo "MISSING $d"; fail=1; fi
+            done
+            test -x "$ENGINE/Engine/Binaries/Linux/UnrealEditor-Cmd" && echo "OK UnrealEditor-Cmd" || { echo "MISSING UnrealEditor-Cmd"; fail=1; }
+            exit $fail
+          ' 2>&1 | tee ci-logs/image-probe.log
+
       - name: 生成容器内构建脚本
         timeout-minutes: 5
         run: |
@@ -154,6 +199,11 @@ jobs:
           copy_ue_logs() {
             mkdir -p /project/ci-logs/ue-saved-logs 2>/dev/null || true
             cp -a /project/Saved/Logs/. /project/ci-logs/ue-saved-logs/ 2>/dev/null || true
+            # UAT/Gradle 失败日志在引擎侧与 Intermediate，容器删除即丢，一并抄
+            mkdir -p /project/ci-logs/engine-logs 2>/dev/null || true
+            cp -a /home/ue4/UnrealEngine/Engine/Programs/AutomationTool/Saved/Logs/. /project/ci-logs/engine-logs/ 2>/dev/null || true
+            cp -a /home/ue4/UnrealEngine/Engine/Saved/Logs/. /project/ci-logs/engine-logs/ 2>/dev/null || true
+            find /project/Intermediate/Android -maxdepth 4 \( -name "*.log" -o -name "*.txt" \) -exec cp -a {} /project/ci-logs/engine-logs/ \; 2>/dev/null || true
             echo "--- 退出时磁盘 ---"
             df -h / /project /tmp 2>/dev/null || df -h || true
           }
@@ -192,7 +242,9 @@ jobs:
           TOOLCHAIN=/tmp/android-toolchain
           mkdir -p "$TOOLCHAIN"
 
-          if java -version 2>&1 | grep -q 'version "17'; then
+          if java -version 2>&1 | grep -q 'version "17' \
+             && command -v keytool > /dev/null 2>&1 \
+             && command -v javac > /dev/null 2>&1; then
             export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(which java)")")")"
           else
             echo "镜像内无 JDK 17，下载 Temurin 17..."
@@ -260,6 +312,19 @@ jobs:
               echo "看 ci-logs/run-all-setup.log 的「一键装配汇总」停在哪步。"
               exit 1
             fi
+            if [ -f /project/ci-setup-result.json ]; then
+              cp /project/ci-setup-result.json /project/ci-logs/ || true
+              python3 -c "import json,sys; d=json.load(open('/project/ci-setup-result.json')); sys.exit(0 if d.get('ok') and not d.get('failed') else 1)" \
+                || { echo "ERROR: 装配哨兵 ci-setup-result.json 判定失败"; exit 1; }
+              echo "装配哨兵校验通过"
+            else
+              echo "WARN: 无 ci-setup-result.json 哨兵（旧装配脚本？），仅靠汇总行判定"
+            fi
+            # 打包前资产门禁：默认图与 uasset 总数
+            test -f /project/Content/Maps/L_Main.umap || { echo "ERROR: Content/Maps/L_Main.umap 不存在，不进 Cook"; exit 1; }
+            UASSET_COUNT=$(find /project/Content -name "*.uasset" | wc -l)
+            echo "装配后 uasset 数：$UASSET_COUNT"
+            [ "$UASSET_COUNT" -gt 100 ] || { echo "ERROR: uasset 数异常少（$UASSET_COUNT），装配大概率假绿"; exit 1; }
             if [ "$SETUP_EXIT" -ne 0 ]; then
               echo "WARN: 装配汇总为失败 0 步，但 UnrealEditor-Cmd 退出码非零（$SETUP_EXIT），"
               echo "可能是关机阶段崩溃；资产已落盘的假设下继续打包，真机/日志里留意。"
@@ -281,8 +346,8 @@ jobs:
             if ! python3 -c "import PIL" >> "$BRANDING_LOG" 2>&1; then
               echo "容器内无 Pillow，尝试 pip 安装（失败不挡构建）..." \
                 | tee -a "$BRANDING_LOG"
-              python3 -m pip install --user Pillow >> "$BRANDING_LOG" 2>&1 \
-                || python3 -m pip install --break-system-packages Pillow \
+              timeout 120 python3 -m pip install --user Pillow >> "$BRANDING_LOG" 2>&1 \
+                || timeout 120 python3 -m pip install --break-system-packages Pillow \
                      >> "$BRANDING_LOG" 2>&1 \
                 || echo "WARN: Pillow 安装失败，图标步大概率跳过（不挡构建）" \
                      | tee -a "$BRANDING_LOG"
@@ -336,6 +401,17 @@ jobs:
             echo "看 ci-logs/buildcookrun.log 第一个 Error:，后面的多半是连锁反应。"
             exit 1
           fi
+          # APK 内容校验：残缺包不算绿（须含 arm64 libUE4.so 且体积合理）
+          for apk in /project/artifacts/*.apk; do
+            APK_SIZE=$(stat -c%s "$apk")
+            echo "APK $apk 大小 $APK_SIZE 字节"
+            [ "$APK_SIZE" -gt 10485760 ] || { echo "ERROR: APK 体积异常小"; exit 1; }
+            if command -v unzip > /dev/null 2>&1; then
+              unzip -l "$apk" | grep -q "lib/arm64-v8a/libUE4.so" \
+                || { echo "ERROR: APK 缺 lib/arm64-v8a/libUE4.so"; exit 1; }
+              unzip -l "$apk" | grep -qi "\.pak" || echo "WARN: APK 内未见 .pak（可能分包/obb，人工确认）"
+            fi
+          done
           echo "OK: Development APK 已生成并复制到 artifacts/（共 $APK_COUNT 个）"
           EOS
           chmod +x ci-build.sh
